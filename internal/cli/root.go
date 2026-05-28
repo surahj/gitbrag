@@ -8,6 +8,7 @@ import (
 	"io"
 
 	"github.com/odebodeopeyemi/gitbrag/internal/discovery"
+	"github.com/odebodeopeyemi/gitbrag/internal/identity"
 	"github.com/spf13/cobra"
 )
 
@@ -91,8 +92,12 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 
 	fmt.Fprintf(out, "gitbrag %s — discovered %d repo(s):\n", Version, len(repos))
 	for _, r := range repos {
-		fmt.Fprintf(out, "  - %s\n", r)
+		email, err := identity.ForRepo(r)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "  - %s  (author: %s)\n", r, email)
 	}
-	fmt.Fprintln(out, "pipeline beyond discovery is not wired yet (feat-004 onward).")
+	fmt.Fprintln(out, "pipeline beyond identity is not wired yet (feat-005 onward).")
 	return nil
 }

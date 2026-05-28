@@ -45,10 +45,10 @@
       "description": "Read ~/.gitconfig for default user.email; check each repo's local config for repo-specific overrides.",
       "category": "data",
       "milestone": "v0.1",
-      "implemented": false,
+      "implemented": true,
       "test_type": "unit",
-      "tested": false,
-      "test_notes": "",
+      "tested": true,
+      "test_notes": "internal/identity/resolver_test.go: 4 tests with HOME+XDG_CONFIG_HOME isolation — local override beats global, global fallback, ErrNoEmail when neither is set, error on non-repo path. Manual smoke against this repo correctly resolves the global ~/.gitconfig value. The --author flag stays unused for now; that wiring belongs to feat-015 (v0.2).",
       "added_in_session": "2026-05-28"
     },
     {
