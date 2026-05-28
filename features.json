@@ -69,10 +69,10 @@
       "description": "Define Provider interface (Complete, Name, Model) and implement OllamaProvider with cancellable context. Fail with clear setup message if Ollama isn't reachable.",
       "category": "api",
       "milestone": "v0.1",
-      "implemented": false,
+      "implemented": true,
       "test_type": "integration",
-      "tested": false,
-      "test_notes": "",
+      "tested": true,
+      "test_notes": "internal/llm/{provider,ollama}.go with the official github.com/ollama/ollama/api client. 7 tests using httptest.Server as a fake daemon: Name/Model accessors, required-model validation, invalid URL rejection, successful Generate round-trip including token count from embedded Metrics, JSONSchema passthrough into GenerateRequest.Format, friendly 'is ollama serve running?' message on connection refused, and ctx cancellation mid-flight. Not yet wired into the CLI pipeline — that lands once feat-007 (prompts) gives Complete something real to do.",
       "added_in_session": "2026-05-28"
     },
     {
