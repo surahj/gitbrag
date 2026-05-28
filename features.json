@@ -21,10 +21,10 @@
       "description": "Wire up Cobra root command with `gitbrag [PATHS...]` invocation and shared flags (--since, --until, --author, --llm, --model, --output, -v).",
       "category": "infra",
       "milestone": "v0.1",
-      "implemented": false,
+      "implemented": true,
       "test_type": "unit",
-      "tested": false,
-      "test_notes": "",
+      "tested": true,
+      "test_notes": "internal/cli/root_test.go covers flag parsing (every flag set), default values (--llm=ollama, --verbose=false), and MinimumNArgs(1) enforcement. All 3 tests pass. Manual smoke: --help, --version, no-args (exits 1), and full flag invocation all behave as expected.",
       "added_in_session": "2026-05-28"
     },
     {
