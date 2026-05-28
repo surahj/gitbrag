@@ -24,6 +24,7 @@ func TestRootCmd_ParsesAllFlags(t *testing.T) {
 		"--llm", "openai",
 		"--model", "gpt-4o",
 		"-o", "out.md",
+		"--dry-run",
 		"-v",
 	})
 
@@ -42,6 +43,7 @@ func TestRootCmd_ParsesAllFlags(t *testing.T) {
 		LLM:     "openai",
 		Model:   "gpt-4o",
 		Output:  "out.md",
+		DryRun:  true,
 		Verbose: true,
 	}
 	if !equalOptions(*got, want) {
@@ -79,6 +81,9 @@ func TestRootCmd_Defaults(t *testing.T) {
 	if got.Verbose {
 		t.Error("default --verbose should be false")
 	}
+	if got.DryRun {
+		t.Error("default --dry-run should be false")
+	}
 	if got.Output != "" {
 		t.Errorf("default --output should be empty, got %q", got.Output)
 	}
@@ -86,7 +91,8 @@ func TestRootCmd_Defaults(t *testing.T) {
 
 func equalOptions(a, b Options) bool {
 	if a.Since != b.Since || a.Until != b.Until || a.LLM != b.LLM ||
-		a.Model != b.Model || a.Output != b.Output || a.Verbose != b.Verbose {
+		a.Model != b.Model || a.Output != b.Output ||
+		a.DryRun != b.DryRun || a.Verbose != b.Verbose {
 		return false
 	}
 	if !equalStrings(a.Paths, b.Paths) || !equalStrings(a.Authors, b.Authors) {

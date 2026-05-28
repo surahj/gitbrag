@@ -14,6 +14,7 @@ import (
 	"github.com/odebodeopeyemi/gitbrag/internal/discovery"
 	"github.com/odebodeopeyemi/gitbrag/internal/extraction"
 	"github.com/odebodeopeyemi/gitbrag/internal/identity"
+	"github.com/odebodeopeyemi/gitbrag/internal/llm"
 	"github.com/spf13/cobra"
 )
 
@@ -30,6 +31,7 @@ type Options struct {
 	LLM     string   // "ollama" (v0.1 default) or "openai" (v0.2)
 	Model   string   // provider-specific model name; empty = provider default
 	Output  string   // output file path; empty = auto-name gitbrag-report-{timestamp}.md
+	DryRun  bool     // build prompts and print them; never call the LLM (PRD §5.5.4 preview)
 	Verbose bool
 }
 
@@ -69,6 +71,7 @@ v0.1 MVP: pass one or more repo paths. See gitbrag-PRD.md for the full design.`,
 	f.StringVar(&opts.LLM, "llm", "ollama", "LLM provider: ollama (default) or openai")
 	f.StringVar(&opts.Model, "model", "", "provider-specific model name (e.g. llama3, gpt-4o)")
 	f.StringVarP(&opts.Output, "output", "o", "", "output file path (default: gitbrag-report-{timestamp}.md)")
+	f.BoolVar(&opts.DryRun, "dry-run", false, "build LLM prompts and print them to stdout; never call the LLM")
 	f.BoolVarP(&opts.Verbose, "verbose", "v", false, "verbose logging")
 
 	return cmd
@@ -111,7 +114,12 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 		return err
 	}
 
-	fmt.Fprintf(out, "gitbrag %s — analyzing %d repo(s)\n", Version, len(repos))
+	if opts.DryRun {
+		fmt.Fprintf(out, "gitbrag %s — DRY RUN: previewing prompts for %d repo(s); LLM will NOT be called\n\n", Version, len(repos))
+	} else {
+		fmt.Fprintf(out, "gitbrag %s — analyzing %d repo(s)\n", Version, len(repos))
+	}
+
 	total := 0
 	for _, r := range repos {
 		email, err := identity.ForRepo(r)
@@ -127,10 +135,28 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "  - %s  (author: %s, commits: %d)\n", r, email, len(contribs))
 		total += len(contribs)
+
+		if opts.DryRun {
+			if len(contribs) == 0 {
+				fmt.Fprintf(out, "--- %s (author: %s): 0 commits — no prompt to build ---\n\n", r, email)
+				continue
+			}
+			prompt, err := llm.BuildRepoPrompt(r, contribs)
+			if err != nil {
+				return err
+			}
+			fmt.Fprintf(out, "--- %s (author: %s, %d commits) ---\n", r, email, len(contribs))
+			fmt.Fprintln(out, prompt)
+			continue
+		}
+
+		fmt.Fprintf(out, "  - %s  (author: %s, commits: %d)\n", r, email, len(contribs))
 	}
-	fmt.Fprintf(out, "extracted %d total commit(s); LLM and output stages not wired yet (feat-006 onward).\n", total)
+
+	if !opts.DryRun {
+		fmt.Fprintf(out, "extracted %d total commit(s); LLM and output stages not wired yet (feat-009 onward).\n", total)
+	}
 	return nil
 }
 

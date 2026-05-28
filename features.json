@@ -93,10 +93,10 @@
       "description": "Print exactly what would be sent to the LLM and exit without calling the provider. Privacy preview.",
       "category": "ui",
       "milestone": "v0.1",
-      "implemented": false,
+      "implemented": true,
       "test_type": "unit",
-      "tested": false,
-      "test_notes": "",
+      "tested": true,
+      "test_notes": "Options.DryRun field + --dry-run flag in cli.NewRootCmd; defaultRun branches to print the assembled prompt(s) and skip the LLM/output phases. Updated TestRootCmd_ParsesAllFlags and TestRootCmd_Defaults to cover --dry-run (set/unset). Manual smoke against this repo confirms the prompt header, file-area grouping, and full commit messages render; the trailing 'extracted X commits' line is correctly suppressed in dry-run mode.",
       "added_in_session": "2026-05-28"
     },
     {
