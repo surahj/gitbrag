@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/odebodeopeyemi/gitbrag/internal/discovery"
 	"github.com/spf13/cobra"
 )
 
@@ -76,16 +77,22 @@ func Execute(stderr io.Writer) int {
 	return 0
 }
 
-// defaultRun is the production pipeline entrypoint. Until feat-003 lands it
-// just echoes the parsed options so end-to-end flag plumbing is observable.
+// defaultRun is the production pipeline entrypoint. As each feature lands it
+// chains in the next stage — currently: discovery only (feat-003). Identity
+// resolution (feat-004), extraction (feat-005), LLM (feat-006/007), and
+// output (feat-009) come next.
 func defaultRun(cmd *cobra.Command, opts *Options) error {
-	fmt.Fprintf(cmd.OutOrStdout(), "gitbrag %s — pipeline not wired yet (feat-003 onward).\n", Version)
-	fmt.Fprintf(cmd.OutOrStdout(), "  paths:   %v\n", opts.Paths)
-	fmt.Fprintf(cmd.OutOrStdout(), "  since:   %q\n", opts.Since)
-	fmt.Fprintf(cmd.OutOrStdout(), "  until:   %q\n", opts.Until)
-	fmt.Fprintf(cmd.OutOrStdout(), "  authors: %v\n", opts.Authors)
-	fmt.Fprintf(cmd.OutOrStdout(), "  llm:     %s (model=%q)\n", opts.LLM, opts.Model)
-	fmt.Fprintf(cmd.OutOrStdout(), "  output:  %q\n", opts.Output)
-	fmt.Fprintf(cmd.OutOrStdout(), "  verbose: %v\n", opts.Verbose)
+	out := cmd.OutOrStdout()
+
+	repos, err := discovery.FromPaths(opts.Paths)
+	if err != nil {
+		return err
+	}
+
+	fmt.Fprintf(out, "gitbrag %s — discovered %d repo(s):\n", Version, len(repos))
+	for _, r := range repos {
+		fmt.Fprintf(out, "  - %s\n", r)
+	}
+	fmt.Fprintln(out, "pipeline beyond discovery is not wired yet (feat-004 onward).")
 	return nil
 }

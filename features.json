@@ -33,10 +33,10 @@
       "description": "Accept one or more repo paths on the CLI; validate each is a git repo; return discovered repo list to the pipeline.",
       "category": "data",
       "milestone": "v0.1",
-      "implemented": false,
+      "implemented": true,
       "test_type": "unit",
-      "tested": false,
-      "test_notes": "",
+      "tested": true,
+      "test_notes": "internal/discovery/paths_test.go: 7 tests covering happy path, relative→absolute resolution, deduplication, non-existent path, non-git dir, errors.Join aggregation of multiple bad paths, and empty input. Validation uses git.PlainOpen (go-git) so worktrees are handled. Manual smoke: ./bin/gitbrag . succeeds; ./bin/gitbrag /tmp/nope fails with clear error.",
       "added_in_session": "2026-05-28"
     },
     {
