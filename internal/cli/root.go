@@ -28,9 +28,10 @@ type Options struct {
 	Since   string   // YYYY-MM-DD; empty = no lower bound
 	Until   string   // YYYY-MM-DD; empty = no upper bound
 	Authors []string // override identities; empty = auto-detect from ~/.gitconfig
-	LLM     string   // "ollama" (v0.1 default) or "openai" (v0.2)
-	Model   string   // provider-specific model name; empty = provider default
-	Output  string   // output file path; empty = auto-name gitbrag-report-{timestamp}.md
+	LLM       string // "openai" (default) or "ollama" — inverts PRD §5.5.2 per user direction
+	Model     string // provider-specific model name; empty = provider default
+	OpenAIKey string // overrides OPENAI_API_KEY env var
+	Output    string // output file path; empty = auto-name gitbrag-report-{timestamp}.md
 	DryRun  bool     // build prompts and print them; never call the LLM (PRD §5.5.4 preview)
 	Verbose bool
 }
@@ -48,7 +49,8 @@ func NewRootCmd(runFn func(*cobra.Command, *Options) error) *cobra.Command {
 		Use:   "gitbrag [PATHS...]",
 		Short: "Mine git history for forgotten engineering accomplishments",
 		Long: `gitbrag analyzes commits you authored across one or more local git repositories
-and generates STAR-format accomplishment bullets via an LLM (Ollama by default).
+and generates STAR-format accomplishment bullets via an LLM (OpenAI by default,
+or --llm ollama for a local model that keeps metadata on your machine).
 
 v0.1 MVP: pass one or more repo paths. See gitbrag-PRD.md for the full design.`,
 		Version:       Version,
@@ -68,8 +70,9 @@ v0.1 MVP: pass one or more repo paths. See gitbrag-PRD.md for the full design.`,
 	f.StringVar(&opts.Since, "since", "", "only include commits on or after this date (YYYY-MM-DD)")
 	f.StringVar(&opts.Until, "until", "", "only include commits on or before this date (YYYY-MM-DD)")
 	f.StringSliceVar(&opts.Authors, "author", nil, "author email override; repeatable")
-	f.StringVar(&opts.LLM, "llm", "ollama", "LLM provider: ollama (default) or openai")
-	f.StringVar(&opts.Model, "model", "", "provider-specific model name (e.g. llama3, gpt-4o)")
+	f.StringVar(&opts.LLM, "llm", "openai", "LLM provider: openai (default) or ollama (local, privacy-conscious)")
+	f.StringVar(&opts.Model, "model", "", "provider-specific model name (e.g. gpt-4o, gpt-4o-mini, llama3)")
+	f.StringVar(&opts.OpenAIKey, "openai-key", "", "OpenAI API key (overrides $OPENAI_API_KEY)")
 	f.StringVarP(&opts.Output, "output", "o", "", "output file path (default: gitbrag-report-{timestamp}.md)")
 	f.BoolVar(&opts.DryRun, "dry-run", false, "build LLM prompts and print them to stdout; never call the LLM")
 	f.BoolVarP(&opts.Verbose, "verbose", "v", false, "verbose logging")

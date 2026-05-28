@@ -43,16 +43,16 @@ Flow: discovery → identity resolution → extraction → clustering → LLM sy
 - **CLI:** Cobra + Viper.
 - **Git:** `go-git/go-git` (pure-Go, no CGo).
 - **GitHub:** `google/go-github`.
-- **LLM providers (v0.1):** Ollama (default, local) and OpenAI (opt-in). Claude is explicitly out of scope for v0.1.
+- **LLM providers (v0.1):** OpenAI (default) and Ollama (opt-in via `--llm ollama` for privacy-conscious users). NOTE: this inverts PRD §5.5.2 by user direction. Claude is explicitly out of scope for v0.1.
 - **SQLite:** `modernc.org/sqlite` (pure-Go, no CGo) for the prompt cache.
 - **Distribution:** `goreleaser` — Homebrew tap, GitHub Releases, Docker image, all from one config.
 - **Privacy invariant:** source code, file contents, and diffs are NEVER sent to LLMs. Only metadata (commit messages, PR titles/descriptions, file paths, stats).
 
 ## v0.1 MVP cut (PRD §9)
 
-In: `gitbrag <PATHS...>` only; local git only; Ollama only; Markdown output only; one section per repo (no clustering); author email from `~/.gitconfig`.
+In: `gitbrag <PATHS...>` only; local git only; OpenAI (default) + Ollama (opt-in); Markdown output only; one section per repo (no clustering); author email from `~/.gitconfig`.
 
-Out until later: scan mode, GitHub user mode, GitHub API enrichment, OpenAI, clustering, json/resume formats, interactive refinement.
+Out until later: scan mode, GitHub user mode, GitHub API enrichment, clustering, json/resume formats, interactive refinement.
 
 ## Where things live
 

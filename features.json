@@ -161,10 +161,10 @@
     },
     {
       "id": "feat-014",
-      "name": "OpenAI provider",
-      "description": "Implement OpenAIProvider satisfying the same Provider interface. Provider selection logic per PRD §5.5.2.",
+      "name": "OpenAI provider + provider selection",
+      "description": "Implement OpenAIProvider satisfying the Provider interface, with structured-output via response_format json_schema. Add a factory that selects between OpenAI (default) and Ollama via --llm. Add --openai-key flag + OPENAI_API_KEY env. NOTE: pulled forward from v0.2 per user direction — OpenAI is the default, inverting PRD §5.5.2.",
       "category": "api",
-      "milestone": "v0.2",
+      "milestone": "v0.1",
       "implemented": false,
       "test_type": "integration",
       "tested": false,
