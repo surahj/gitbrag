@@ -1,0 +1,5 @@
+bin/
+*.test
+*.out
+gitbrag-report-*.md
+.DS_Store

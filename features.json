@@ -9,10 +9,10 @@
       "description": "Go module init, cmd/gitbrag/main.go entrypoint, internal/ package skeleton matching PRD §7.2 layout.",
       "category": "infra",
       "milestone": "v0.1",
-      "implemented": false,
+      "implemented": true,
       "test_type": "unit",
-      "tested": false,
-      "test_notes": "",
+      "tested": true,
+      "test_notes": "go build ./... succeeds; go vet ./... clean; ./bin/gitbrag --version prints 'gitbrag dev'. Module: github.com/odebodeopeyemi/gitbrag. Created cmd/gitbrag/main.go and internal/model/types.go (Contribution, Cluster, Accomplishment per PRD §7.3). Other internal/ packages will be added as their features land.",
       "added_in_session": "2026-05-28"
     },
     {
