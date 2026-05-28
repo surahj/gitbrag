@@ -20,6 +20,7 @@ type Contribution struct {
 	LinesAdded     int
 	LinesRemoved   int
 	Branch         string
+	CoAuthors      []string // emails from `Co-authored-by:` trailers (PRD §5.3.1)
 	PRNumber       *int
 	PRTitle        string
 	PRDescription  string

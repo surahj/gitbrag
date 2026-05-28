@@ -57,10 +57,10 @@
       "description": "For each repo, extract user-authored commits: SHA, dates, message, files changed (paths only), lines +/-, branch, Co-authored-by trailers.",
       "category": "data",
       "milestone": "v0.1",
-      "implemented": false,
+      "implemented": true,
       "test_type": "integration",
-      "tested": false,
-      "test_notes": "Use a fixture repo bundle in testdata/.",
+      "tested": true,
+      "test_notes": "internal/extraction/git_test.go: 9 tests with in-memory go-git fixture repos covering author filter, case-insensitive email match, --since/--until window, file paths + line stats, Co-authored-by trailer parsing (with dedup + case-insensitivity), SHA/date/message preservation, ctx cancellation, and required-field validation. Branch population is deferred — PRD §9 explicitly drops clustering from v0.1, and branch was a clustering signal (§5.4). CoAuthors field added to model.Contribution to satisfy PRD §5.3.1. SIGINT cancellation wired in cli.Execute via signal.NotifyContext. End-to-end smoke: ./bin/gitbrag . reports 5 commits matching git log; --since 2027-01-01 reports 0; bad date format surfaces a clean error.",
       "added_in_session": "2026-05-28"
     },
     {

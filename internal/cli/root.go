@@ -4,13 +4,20 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
+	"os"
+	"os/signal"
+	"time"
 
 	"github.com/odebodeopeyemi/gitbrag/internal/discovery"
+	"github.com/odebodeopeyemi/gitbrag/internal/extraction"
 	"github.com/odebodeopeyemi/gitbrag/internal/identity"
 	"github.com/spf13/cobra"
 )
+
+const dateLayout = "2006-01-02"
 
 // Options is the parsed, validated form of every shared flag on the root
 // command. Downstream packages (extraction, llm, output) consume this struct
@@ -68,36 +75,74 @@ v0.1 MVP: pass one or more repo paths. See gitbrag-PRD.md for the full design.`,
 }
 
 // Execute parses os.Args and runs the root command. main calls this.
+// It installs a SIGINT handler so Ctrl+C cancels any in-flight context-aware
+// work (extraction walks, LLM calls).
 func Execute(stderr io.Writer) int {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+
 	cmd := NewRootCmd(defaultRun)
 	cmd.SetErr(stderr)
-	if err := cmd.Execute(); err != nil {
+	if err := cmd.ExecuteContext(ctx); err != nil {
 		fmt.Fprintln(stderr, "gitbrag:", err)
 		return 1
 	}
 	return 0
 }
 
-// defaultRun is the production pipeline entrypoint. As each feature lands it
-// chains in the next stage — currently: discovery only (feat-003). Identity
-// resolution (feat-004), extraction (feat-005), LLM (feat-006/007), and
-// output (feat-009) come next.
+// defaultRun is the production pipeline entrypoint. Currently chains
+// discovery → identity → extraction. LLM synthesis (feat-006/007) and the
+// Markdown renderer (feat-009) land next.
 func defaultRun(cmd *cobra.Command, opts *Options) error {
 	out := cmd.OutOrStdout()
+	ctx := cmd.Context()
+
+	since, err := parseDate("--since", opts.Since)
+	if err != nil {
+		return err
+	}
+	until, err := parseDate("--until", opts.Until)
+	if err != nil {
+		return err
+	}
 
 	repos, err := discovery.FromPaths(opts.Paths)
 	if err != nil {
 		return err
 	}
 
-	fmt.Fprintf(out, "gitbrag %s — discovered %d repo(s):\n", Version, len(repos))
+	fmt.Fprintf(out, "gitbrag %s — analyzing %d repo(s)\n", Version, len(repos))
+	total := 0
 	for _, r := range repos {
 		email, err := identity.ForRepo(r)
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "  - %s  (author: %s)\n", r, email)
+		contribs, err := extraction.Extract(ctx, extraction.Options{
+			RepoPath: r,
+			Emails:   []string{email},
+			Since:    since,
+			Until:    until,
+		})
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "  - %s  (author: %s, commits: %d)\n", r, email, len(contribs))
+		total += len(contribs)
 	}
-	fmt.Fprintln(out, "pipeline beyond identity is not wired yet (feat-005 onward).")
+	fmt.Fprintf(out, "extracted %d total commit(s); LLM and output stages not wired yet (feat-006 onward).\n", total)
 	return nil
+}
+
+// parseDate parses YYYY-MM-DD into time.Time, returning the zero value for
+// empty input. flag is the surfaced flag name for error messages.
+func parseDate(flag, s string) (time.Time, error) {
+	if s == "" {
+		return time.Time{}, nil
+	}
+	t, err := time.Parse(dateLayout, s)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("%s: expected YYYY-MM-DD, got %q", flag, s)
+	}
+	return t, nil
 }
