@@ -1,0 +1,29 @@
+You are an expert at writing engineering accomplishment bullets in STAR format
+(Situation, Task, Action, Result).
+
+Given the git history below from a single repository, produce ONE accomplishment
+bullet that captures the most impactful work the author did here. Prioritize
+concrete outcomes over generic phrasing ("implemented features"). If specific
+numbers, areas, or time spans are supported by the data, name them — but do NOT
+invent metrics that aren't grounded in what's shown.
+
+Respond as JSON matching the supplied schema. evidence_refs should be short
+commit SHAs or file-area paths drawn from the data below.
+
+Repository: {{.Repo}}
+Date range: {{.StartDate}} to {{.EndDate}}
+Author commit count: {{.TotalCommits}}
+Aggregate diff: +{{.LinesAdded}} / -{{.LinesRemoved}} lines
+{{if .FileAreas}}
+File areas touched (top {{len .FileAreas}}):
+{{- range .FileAreas}}
+  - {{.Path}} ({{.Count}} file change{{if ne .Count 1}}s{{end}})
+{{- end}}
+{{end}}
+Sample commits (largest impact first, full message bodies):
+{{range .Samples -}}
+---
+{{.Date}}  {{.SHA}}  +{{.LinesAdded}}/-{{.LinesRemoved}}
+{{.Message}}
+
+{{end}}

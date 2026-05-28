@@ -81,10 +81,10 @@
       "description": "Embed prompt templates via //go:embed. Assemble per-repo prompts containing commit messages, file path patterns, diff stats — NEVER source/diffs/contents. Enforces PRD §5.5.4 boundary.",
       "category": "api",
       "milestone": "v0.1",
-      "implemented": false,
+      "implemented": true,
       "test_type": "unit",
-      "tested": false,
-      "test_notes": "Test must verify no file contents or diff text leak into the prompt.",
+      "tested": true,
+      "test_notes": "internal/llm/templates/{repo.tmpl,schema_accomplishment.json} embedded via //go:embed. BuildRepoPrompt aggregates contribs into date range, total stats, top-N file areas (2-segment dirs), top-N sample commits ranked by lines-changed + msg-length heuristic. AccomplishmentSchema returns the JSON schema bytes for structured output; DecodeAccomplishment parses the response. PRIVACY: structural guard at internal/model/types_test.go TestContribution_NoForbiddenFields fails the build if a future change adds any field named Diff/Source/Content/Body/Secret/Token/etc. — leaks become structurally impossible. 10 prompt/schema tests cover core facts, file-area grouping, abs-path scrubbing, importance sort, MaxSampleCommits cap, empty-input error, schema JSON validity, decode round-trip, and bad-JSON rejection. Not yet wired into the CLI; feat-008 (--dry-run) surfaces it, and the full pipeline lands when feat-009 renders output.",
       "added_in_session": "2026-05-28"
     },
     {
