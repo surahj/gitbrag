@@ -3,3 +3,6 @@ bin/
 *.out
 gitbrag-report-*.md
 .DS_Store
+.env
+.env.local
+.env.*.local
