@@ -133,31 +133,57 @@ func TestBuildRepoPrompt_EmptyContribsErrors(t *testing.T) {
 	}
 }
 
-func TestAccomplishmentSchema_IsValidJSON(t *testing.T) {
+func TestAccomplishmentsSchema_IsValidJSON(t *testing.T) {
 	var v any
-	if err := json.Unmarshal(AccomplishmentSchema(), &v); err != nil {
+	if err := json.Unmarshal(AccomplishmentsSchema(), &v); err != nil {
 		t.Fatalf("schema is not valid JSON: %v", err)
 	}
 }
 
-func TestDecodeAccomplishment_RoundTrip(t *testing.T) {
+func TestDecodeAccomplishments_RoundTrip(t *testing.T) {
 	raw := `  {
-		"title": "Built the checkout migration",
-		"star_bullet": "Led migration of checkout flow ...",
-		"confidence": 0.78,
-		"evidence_refs": ["aaaa1111", "internal/checkout/"]
+		"accomplishments": [
+			{
+				"title": "Built the checkout migration",
+				"star_bullet": "Led migration of checkout flow ...",
+				"confidence": 0.78,
+				"evidence_refs": ["aaaa1111", "bbbb2222"]
+			},
+			{
+				"title": "Refactored auth refresh",
+				"star_bullet": "Eliminated a token-refresh race ...",
+				"confidence": 0.55,
+				"evidence_refs": ["cccc3333"]
+			}
+		]
 	}`
-	got, err := DecodeAccomplishment(raw)
+	got, err := DecodeAccomplishments(raw)
 	if err != nil {
-		t.Fatalf("DecodeAccomplishment: %v", err)
+		t.Fatalf("DecodeAccomplishments: %v", err)
 	}
-	if got.Title != "Built the checkout migration" || got.Confidence != 0.78 || len(got.EvidenceRefs) != 2 {
-		t.Errorf("unexpected decode: %+v", got)
+	if len(got) != 2 {
+		t.Fatalf("got %d bullets, want 2", len(got))
+	}
+	if got[0].Title != "Built the checkout migration" || got[0].Confidence != 0.78 || len(got[0].EvidenceRefs) != 2 {
+		t.Errorf("unexpected first bullet: %+v", got[0])
+	}
+	if got[1].Title != "Refactored auth refresh" {
+		t.Errorf("unexpected second bullet: %+v", got[1])
 	}
 }
 
-func TestDecodeAccomplishment_RejectsBadJSON(t *testing.T) {
-	if _, err := DecodeAccomplishment("not json"); err == nil {
+func TestDecodeAccomplishments_RejectsBadJSON(t *testing.T) {
+	if _, err := DecodeAccomplishments("not json"); err == nil {
 		t.Fatal("expected decode error")
+	}
+}
+
+func TestDecodeAccomplishments_EmptyListIsValid(t *testing.T) {
+	got, err := DecodeAccomplishments(`{"accomplishments": []}`)
+	if err != nil {
+		t.Fatalf("DecodeAccomplishments: %v", err)
+	}
+	if len(got) != 0 {
+		t.Errorf("expected empty slice, got %+v", got)
 	}
 }

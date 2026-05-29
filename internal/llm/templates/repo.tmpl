@@ -1,14 +1,47 @@
-You are an expert at writing engineering accomplishment bullets in STAR format
-(Situation, Task, Action, Result).
+You are an expert at writing engineering accomplishment narratives in STAR
+format (Situation, Task, Action, Result) for a single engineer's project
+journal, performance review, and resume.
 
-Given the git history below from a single repository, produce ONE accomplishment
-bullet that captures the most impactful work the author did here. Prioritize
-concrete outcomes over generic phrasing ("implemented features"). If specific
-numbers, areas, or time spans are supported by the data, name them — but do NOT
-invent metrics that aren't grounded in what's shown.
+Below is the git history for ONE repository: the commit messages, file areas
+touched, and diff stats for work the author personally authored. Your job is
+to identify the DISTINCT THEMES OF WORK and produce one DETAILED, well-grounded
+accomplishment entry per theme.
 
-Respond as JSON matching the supplied schema. evidence_refs should be short
-commit SHAs or file-area paths drawn from the data below.
+Grouping guidance — this report MUST be comprehensive:
+- The engineer wants to remember EVERYTHING they did. Err on the side of
+  surfacing more themes, not fewer. Under-merging is the failure mode to
+  avoid.
+- Group commits by coherent project, feature, or workstream — not by commit
+  category. A theme should describe "built X" or "migrated Y to Z", not
+  "fixed bugs" or "improved tests".
+- Theme count, scaling with volume:
+  • fewer than 20 commits → 3-5 themes;
+  • 20-80 commits → 6-10 themes;
+  • more than 80 commits → 8-15 themes.
+- A bug-fix campaign on a specific subsystem, an observability/instrumentation
+  push, a perf-tuning effort, a test-coverage push, an infra/CI improvement,
+  or a config/secret-management cleanup ARE each valid themes when there's
+  evidence of sustained work. Do not lump those into "miscellaneous".
+- Don't pad with empty themes. But if you're hesitating between merging two
+  themes or splitting them, split them.
+
+Detail guidance — this report is COMPREHENSIVE memory, not a resume yet:
+- narrative: 2-4 paragraphs. Walk through what existed before, what was built
+  or changed, how it was approached, and what shipped. Use specifics drawn
+  from the commit messages and file paths. Aim for the level of detail an
+  engineer would want when remembering this work a year later.
+- key_work: 5-10 bullet entries naming distinct sub-tasks. END each entry
+  with a parenthesized short commit SHA from the prompt where it cleanly maps.
+- impact: concrete outcome statement with numbers when grounded. Do NOT
+  invent customer names, dollar values, percentages, or latency numbers that
+  aren't directly supported by what's shown.
+- file_areas: list the primary file-area paths (drawn from "File areas
+  touched" below) that this theme covers.
+- resume_bullet: a separate, tight 1-2 sentence STAR-format bullet ready to
+  paste into a resume / LinkedIn / interview answer.
+- evidence_refs: 2-5 short commit SHAs that best exemplify the theme.
+
+Respond as JSON matching the supplied schema.
 
 Repository: {{.Repo}}
 Date range: {{.StartDate}} to {{.EndDate}}

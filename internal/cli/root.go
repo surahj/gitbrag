@@ -175,28 +175,40 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 		fmt.Fprintf(out, "  - %s  (author: %s, %d commits) → asking %s ...\n", r, email, len(contribs), provider.Name())
 		resp, err := provider.Complete(ctx, llm.CompletionRequest{
 			Prompt:     prompt,
-			JSONSchema: llm.AccomplishmentSchema(),
+			JSONSchema: llm.AccomplishmentsSchema(),
 		})
 		if err != nil {
 			return err
 		}
-		parsed, err := llm.DecodeAccomplishment(resp.Text)
+		bullets, err := llm.DecodeAccomplishments(resp.Text)
 		if err != nil {
 			return fmt.Errorf("decode response for %s: %w", r, err)
 		}
-		accs = append(accs, model.Accomplishment{
-			Cluster: model.Cluster{
-				Name:          r,
-				Repos:         []string{r},
-				StartDate:     firstDate(contribs),
-				EndDate:       lastDate(contribs),
-				Contributions: contribs,
-			},
-			Title:        parsed.Title,
-			StarBullet:   parsed.StarBullet,
-			Confidence:   parsed.Confidence,
-			EvidenceRefs: parsed.EvidenceRefs,
-		})
+		if len(bullets) == 0 {
+			fmt.Fprintf(out, "    (LLM returned no themes for %s)\n", r)
+			continue
+		}
+		cluster := model.Cluster{
+			Name:          r,
+			Repos:         []string{r},
+			StartDate:     firstDate(contribs),
+			EndDate:       lastDate(contribs),
+			Contributions: contribs,
+		}
+		for _, b := range bullets {
+			accs = append(accs, model.Accomplishment{
+				Cluster:      cluster,
+				Title:        b.Title,
+				Narrative:    b.Narrative,
+				KeyWork:      b.KeyWork,
+				Impact:       b.Impact,
+				FileAreas:    b.FileAreas,
+				ResumeBullet: b.ResumeBullet,
+				EvidenceRefs: b.EvidenceRefs,
+				Confidence:   b.Confidence,
+			})
+		}
+		fmt.Fprintf(out, "    %d theme%s extracted\n", len(bullets), plural(len(bullets)))
 	}
 
 	if opts.DryRun {

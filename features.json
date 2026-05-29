@@ -1,6 +1,7 @@
 {
   "project": "gitbrag",
   "last_updated": "2026-05-29",
+  "post_v0_1_notes": "v0.1 MVP closed. Post-MVP refinements track here. feat-023: detailed multi-bullet report. feat-013: GitHub enrichment pulled forward from v0.2.",
   "notes": "Features derived from gitbrag-PRD.md. v0.1 MVP items are flagged with milestone=v0.1; later items track the roadmap (PRD §10).",
   "features": [
     {
@@ -122,6 +123,18 @@
       "tested": true,
       "test_notes": "Live OpenAI run on 2026-05-29 against this repo: 13 commits → gpt-4o-mini → gitbrag-report-20260529-161630.md. Output contains title 'Enhanced Local Git Extraction Feature', a 2-sentence STAR bullet, evidence_refs [4430ac3f, 1cdc4a23, f9b7b51a] linking back to real commits (verified against git log), and confidence 0.9. Required a one-line schema fix: OpenAI strict json_schema mode rejects schemas without additionalProperties:false and disallows minimum/maximum keywords; templates/schema_accomplishment.json was updated accordingly. .env is gitignored so OPENAI_API_KEY won't leak.",
       "added_in_session": "2026-05-28"
+    },
+    {
+      "id": "feat-023",
+      "name": "Detailed multi-bullet report",
+      "description": "Each repo now produces a list of distinct accomplishment themes rather than one collapsed bullet. Each theme carries a multi-paragraph narrative, key-work sub-bullets with commit refs, impact statement, primary file areas, resume bullet, and evidence SHAs. Replaces the single-bullet schema from feat-007. Driven by user feedback after a 76-commit rewards-service run produced one over-compressed bullet about cron jobs.",
+      "category": "ui",
+      "milestone": "post-v0.1",
+      "implemented": true,
+      "test_type": "unit",
+      "tested": true,
+      "test_notes": "Schema replaced: templates/schema_accomplishment.json → schema_accomplishments.json (list shape, additionalProperties:false everywhere, 8 required fields per item). llm.AccomplishmentBullet expanded with Narrative, KeyWork, Impact, FileAreas, ResumeBullet. model.Accomplishment widened to match (StarBullet renamed to ResumeBullet). MaxSampleCommits raised 25→60, MaxFileAreas 10→20 for better LLM coverage. Renderer groups consecutive accomplishments by repo section (one ## per repo, N ### per theme) and emits full detailed shape per theme. 59 tests pass including new TestRender_DetailedFieldsAllSurface and TestRender_MultipleBulletsShareOneRepoHeader. Live OpenAI run on rewards-service confirms detailed narratives, key work, impact, file areas, resume bullets, and evidence refs all surface correctly.",
+      "added_in_session": "2026-05-29"
     },
     {
       "id": "feat-011",

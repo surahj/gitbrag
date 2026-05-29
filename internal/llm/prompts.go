@@ -15,7 +15,7 @@ import (
 	"github.com/odebodeopeyemi/gitbrag/internal/model"
 )
 
-//go:embed templates/repo.tmpl templates/schema_accomplishment.json
+//go:embed templates/repo.tmpl templates/schema_accomplishments.json
 var templatesFS embed.FS
 
 var repoPromptTmpl = template.Must(
@@ -30,11 +30,12 @@ func mustReadTemplate(path string) string {
 	return string(b)
 }
 
-// AccomplishmentSchema returns the JSON schema callers should hand to
-// Provider.Complete via CompletionRequest.JSONSchema. The schema mirrors the
-// Accomplishment response shape in PRD §5.5.3.
-func AccomplishmentSchema() []byte {
-	b, err := templatesFS.ReadFile("templates/schema_accomplishment.json")
+// AccomplishmentsSchema returns the JSON schema callers should hand to
+// Provider.Complete via CompletionRequest.JSONSchema. The schema asks for a
+// list of distinct STAR bullets (one per theme) rather than a single bullet,
+// so a multi-month repo doesn't get over-compressed.
+func AccomplishmentsSchema() []byte {
+	b, err := templatesFS.ReadFile("templates/schema_accomplishments.json")
 	if err != nil {
 		// embed.FS lookups are static, so a missing file is a build-time bug.
 		panic(fmt.Errorf("llm: embed read schema: %w", err))
@@ -42,32 +43,41 @@ func AccomplishmentSchema() []byte {
 	return b
 }
 
-// AccomplishmentResponse is the parsed form of the structured JSON the LLM
-// returns when prompted with AccomplishmentSchema.
-type AccomplishmentResponse struct {
+// AccomplishmentBullet is one decoded theme entry. The fields mirror
+// schema_accomplishments.json one-for-one. Multiple bullets per repo response.
+type AccomplishmentBullet struct {
 	Title        string   `json:"title"`
-	StarBullet   string   `json:"star_bullet"`
-	Confidence   float64  `json:"confidence"`
+	Narrative    string   `json:"narrative"`
+	KeyWork      []string `json:"key_work"`
+	Impact       string   `json:"impact"`
+	FileAreas    []string `json:"file_areas"`
+	ResumeBullet string   `json:"resume_bullet"`
 	EvidenceRefs []string `json:"evidence_refs"`
+	Confidence   float64  `json:"confidence"`
 }
 
-// DecodeAccomplishment parses Provider.Complete output into an
-// AccomplishmentResponse. Tolerant of leading/trailing whitespace; intolerant
-// of anything else (mis-formatted JSON is a real signal to the caller).
-func DecodeAccomplishment(raw string) (AccomplishmentResponse, error) {
-	var r AccomplishmentResponse
-	if err := json.Unmarshal([]byte(strings.TrimSpace(raw)), &r); err != nil {
-		return r, fmt.Errorf("decode accomplishment response: %w", err)
+type accomplishmentsEnvelope struct {
+	Accomplishments []AccomplishmentBullet `json:"accomplishments"`
+}
+
+// DecodeAccomplishments parses Provider.Complete output into the bullet list.
+// Tolerant of leading/trailing whitespace; intolerant of anything else.
+func DecodeAccomplishments(raw string) ([]AccomplishmentBullet, error) {
+	var env accomplishmentsEnvelope
+	if err := json.Unmarshal([]byte(strings.TrimSpace(raw)), &env); err != nil {
+		return nil, fmt.Errorf("decode accomplishments response: %w", err)
 	}
-	return r, nil
+	return env.Accomplishments, nil
 }
 
 // MaxSampleCommits caps how many full commit messages the prompt embeds.
-// Tunable; raise once we have telemetry on prompt-context overruns.
-const MaxSampleCommits = 25
+// Set high enough that the LLM has visibility into most of a busy repo's
+// distinct workstreams; the model already handles long contexts and the
+// cost difference is marginal for the quality bump.
+const MaxSampleCommits = 60
 
 // MaxFileAreas caps how many file-area buckets the prompt lists.
-const MaxFileAreas = 10
+const MaxFileAreas = 20
 
 // BuildRepoPrompt assembles the LLM prompt for a single repository's
 // contributions. v0.1 produces one prompt per repo (no cross-repo clustering);

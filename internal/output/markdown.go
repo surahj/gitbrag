@@ -7,15 +7,20 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/odebodeopeyemi/gitbrag/internal/model"
 )
 
-// MarkdownReport composes a top-level report. Accomplishments are rendered
-// in the order supplied — callers control sequencing (typically: repos in
-// the order the user passed them on the CLI).
+// MarkdownReport composes a top-level report. Consecutive Accomplishments
+// that share the same Cluster repo set are grouped into one section — so
+// passing N bullets that all belong to "rewards-service" produces one
+// `## rewards-service` heading followed by N `### theme` subsections.
+//
+// Callers control ordering (typically: repos in the order the user passed
+// them on the CLI, then bullets in the order the LLM returned them).
 type MarkdownReport struct {
 	GeneratedAt     time.Time
 	Accomplishments []model.Accomplishment
@@ -35,10 +40,18 @@ func (r MarkdownReport) Render(w io.Writer) error {
 		fmt.Fprintf(w, "*Generated %s*\n\n", r.GeneratedAt.Format(dateFmt))
 	}
 
-	for _, a := range r.Accomplishments {
-		if err := renderAccomplishment(w, a); err != nil {
+	// Walk the accomplishments and emit a new section whenever the cluster
+	// section key changes. Stable within-repo order is the caller's job.
+	for i := 0; i < len(r.Accomplishments); {
+		key := sectionKey(r.Accomplishments[i].Cluster)
+		j := i + 1
+		for j < len(r.Accomplishments) && sectionKey(r.Accomplishments[j].Cluster) == key {
+			j++
+		}
+		if err := renderRepoSection(w, r.Accomplishments[i:j]); err != nil {
 			return err
 		}
+		i = j
 	}
 	return nil
 }
@@ -58,45 +71,91 @@ func (r MarkdownReport) overallRange() (time.Time, time.Time) {
 	return start, end
 }
 
-func renderAccomplishment(w io.Writer, a model.Accomplishment) error {
-	repoNames := make([]string, len(a.Cluster.Repos))
-	for i, r := range a.Cluster.Repos {
+func sectionKey(c model.Cluster) string {
+	names := make([]string, len(c.Repos))
+	for i, r := range c.Repos {
+		names[i] = filepath.Base(r)
+	}
+	sort.Strings(names)
+	return strings.Join(names, "+")
+}
+
+func renderRepoSection(w io.Writer, group []model.Accomplishment) error {
+	if len(group) == 0 {
+		return nil
+	}
+	cluster := group[0].Cluster
+
+	repoNames := make([]string, len(cluster.Repos))
+	for i, r := range cluster.Repos {
 		repoNames[i] = filepath.Base(r)
 	}
-	sectionHeader := "Untitled"
-	if len(repoNames) == 1 {
-		sectionHeader = repoNames[0]
-	} else if len(repoNames) > 1 {
-		sectionHeader = "Cross-repo"
+	header := "Untitled"
+	switch {
+	case len(repoNames) == 1:
+		header = repoNames[0]
+	case len(repoNames) > 1:
+		header = "Cross-repo"
 	}
 
-	fmt.Fprintf(w, "## %s (%s)\n", sectionHeader, niceRange(a.Cluster.StartDate, a.Cluster.EndDate))
-
-	title := strings.TrimSpace(a.Title)
-	if title == "" {
-		title = "(untitled accomplishment)"
+	fmt.Fprintf(w, "## %s (%s, %d commits surveyed)\n\n",
+		header, niceRange(cluster.StartDate, cluster.EndDate), len(cluster.Contributions))
+	if len(repoNames) > 1 {
+		fmt.Fprintf(w, "**Spanned repos:** %s\n\n", strings.Join(repoNames, ", "))
 	}
-	fmt.Fprintf(w, "### %s\n\n", title)
 
-	if bullet := strings.TrimSpace(a.StarBullet); bullet != "" {
-		fmt.Fprintln(w, bullet)
+	for i, a := range group {
+		if i > 0 {
+			fmt.Fprintln(w, "---")
+			fmt.Fprintln(w)
+		}
+		title := strings.TrimSpace(a.Title)
+		if title == "" {
+			title = "(untitled theme)"
+		}
+		fmt.Fprintf(w, "### %s\n\n", title)
+
+		if narr := strings.TrimSpace(a.Narrative); narr != "" {
+			fmt.Fprintln(w, narr)
+			fmt.Fprintln(w)
+		}
+
+		if len(a.KeyWork) > 0 {
+			fmt.Fprintln(w, "**Key work:**")
+			for _, kw := range a.KeyWork {
+				kw = strings.TrimSpace(kw)
+				if kw == "" {
+					continue
+				}
+				fmt.Fprintf(w, "- %s\n", kw)
+			}
+			fmt.Fprintln(w)
+		}
+
+		if impact := strings.TrimSpace(a.Impact); impact != "" {
+			fmt.Fprintf(w, "**Impact:** %s\n\n", impact)
+		}
+
+		if len(a.FileAreas) > 0 {
+			fmt.Fprintf(w, "**File areas:** %s\n\n", strings.Join(a.FileAreas, ", "))
+		}
+
+		if rb := strings.TrimSpace(a.ResumeBullet); rb != "" {
+			fmt.Fprintf(w, "**Resume bullet:** %s\n\n", rb)
+		}
+
+		fmt.Fprint(w, "**Evidence:** ")
+		if len(a.EvidenceRefs) > 0 {
+			fmt.Fprint(w, strings.Join(a.EvidenceRefs, ", "))
+		} else {
+			fmt.Fprint(w, "(none cited)")
+		}
+		if a.Confidence > 0 {
+			fmt.Fprintf(w, " — confidence %.0f%%", a.Confidence*100)
+		}
+		fmt.Fprintln(w)
 		fmt.Fprintln(w)
 	}
-
-	n := len(a.Cluster.Contributions)
-	fmt.Fprintf(w, "**Evidence:** %d commit%s", n, plural(n))
-	if len(a.EvidenceRefs) > 0 {
-		fmt.Fprintf(w, ", refs: %s", strings.Join(a.EvidenceRefs, ", "))
-	}
-	if a.Confidence > 0 {
-		fmt.Fprintf(w, " — confidence %.0f%%", a.Confidence*100)
-	}
-	fmt.Fprintln(w)
-
-	if len(repoNames) > 1 {
-		fmt.Fprintf(w, "**Spanned repos:** %s\n", strings.Join(repoNames, ", "))
-	}
-	fmt.Fprintln(w)
 	return nil
 }
 
@@ -105,11 +164,4 @@ func niceRange(s, e time.Time) string {
 		return s.Format(dateFmt)
 	}
 	return s.Format(dateFmt) + " – " + e.Format(dateFmt)
-}
-
-func plural(n int) string {
-	if n == 1 {
-		return ""
-	}
-	return "s"
 }

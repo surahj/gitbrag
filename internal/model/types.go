@@ -40,12 +40,19 @@ type Cluster struct {
 	SignalsUsed   []string
 }
 
-// Accomplishment is the LLM-synthesized output for a single Cluster:
-// a STAR-format bullet plus the evidence used to back it up.
+// Accomplishment is the LLM-synthesized output for a single theme within a
+// Cluster. The detailed fields (Narrative, KeyWork, Impact, FileAreas) make
+// the report self-sufficient as "memory" for the engineer; the ResumeBullet
+// is the tight one-liner suitable for downstream summarization or direct
+// resume/LinkedIn use.
 type Accomplishment struct {
 	Cluster      Cluster
 	Title        string
-	StarBullet   string
+	Narrative    string   // 2-4 paragraph description of the work
+	KeyWork      []string // notable sub-tasks, each ideally citing a SHA
+	Impact       string   // concrete outcome statement, grounded in data
+	FileAreas    []string // primary file areas touched
+	ResumeBullet string   // tight 1-2 sentence STAR bullet
+	EvidenceRefs []string // short commit SHAs backing the theme
 	Confidence   float64
-	EvidenceRefs []string
 }

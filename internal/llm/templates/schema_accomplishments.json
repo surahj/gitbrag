@@ -1,0 +1,53 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "accomplishments": {
+      "type": "array",
+      "description": "Distinct accomplishment themes grouped from the supplied commits. Aim for one per coherent project or workstream, not one per commit.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "Short title (5-10 words) naming the theme."
+          },
+          "narrative": {
+            "type": "string",
+            "description": "2-4 paragraphs describing the work: what existed before, what was built or changed, how it was approached, and what shipped. Use specifics drawn from the commit messages and file paths. Detailed enough that the engineer reading this in a year remembers what they actually did."
+          },
+          "key_work": {
+            "type": "array",
+            "description": "5-10 bullet-style entries naming distinct pieces of work inside this theme. Each entry SHOULD end with a parenthesized short commit SHA from the prompt when one cleanly maps. Example: 'Built the commission calculator handling void bets (ab15b38a)'.",
+            "items": { "type": "string" }
+          },
+          "impact": {
+            "type": "string",
+            "description": "Concrete outcome statement: numbers, time saved, problems solved. Use only metrics grounded in the commit messages or stats — do NOT invent numbers, customers, or business outcomes."
+          },
+          "file_areas": {
+            "type": "array",
+            "description": "Primary file-area paths this theme touched (drawn from the 'File areas touched' section of the prompt).",
+            "items": { "type": "string" }
+          },
+          "resume_bullet": {
+            "type": "string",
+            "description": "A single tight 1-2 sentence STAR-format bullet (Situation/Task/Action/Result) suitable for direct paste into a resume or LinkedIn. Concrete; no fluff."
+          },
+          "evidence_refs": {
+            "type": "array",
+            "description": "Short commit SHAs from the prompt that exemplify this theme. 2-5 refs typical.",
+            "items": { "type": "string" }
+          },
+          "confidence": {
+            "type": "number",
+            "description": "Self-rated confidence (0-1) that this bullet is well-supported by the supplied evidence."
+          }
+        },
+        "required": ["title", "narrative", "key_work", "impact", "file_areas", "resume_bullet", "evidence_refs", "confidence"]
+      }
+    }
+  },
+  "required": ["accomplishments"]
+}
