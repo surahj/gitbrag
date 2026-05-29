@@ -101,14 +101,14 @@
     },
     {
       "id": "feat-009",
-      "name": "Markdown report renderer",
-      "description": "Render Accomplishments to ./gitbrag-report-{timestamp}.md in the format shown in PRD §5.6.1.",
+      "name": "Markdown report renderer + end-to-end pipeline",
+      "description": "Render Accomplishments to ./gitbrag-report-{timestamp}.md in the format shown in PRD §5.6.1. Wire the full v0.1 pipeline: discovery → identity → extraction → prompt → provider.Complete → DecodeAccomplishment → MarkdownReport.Render → file.",
       "category": "ui",
       "milestone": "v0.1",
-      "implemented": false,
+      "implemented": true,
       "test_type": "unit",
-      "tested": false,
-      "test_notes": "",
+      "tested": true,
+      "test_notes": "internal/output/markdown_test.go: 5 tests — header + multi-acc date-range coverage, single-day range collapses, empty report omits date-range claim, missing title falls back, multi-repo cluster shows 'Cross-repo' + Spanned repos line. CLI defaultRun now calls llm.New(), iterates repos, builds prompt + asks provider with AccomplishmentSchema, decodes response, accumulates Accomplishments, then writes the timestamped report file (override with -o). Smoke: --dry-run still works without an API key; no key + non-dry-run errors with the actionable 'set OPENAI_API_KEY / pass --openai-key / use --llm ollama' message. Live LLM run requires real network/key and was not executed.",
       "added_in_session": "2026-05-28"
     },
     {
@@ -165,10 +165,10 @@
       "description": "Implement OpenAIProvider satisfying the Provider interface, with structured-output via response_format json_schema. Add a factory that selects between OpenAI (default) and Ollama via --llm. Add --openai-key flag + OPENAI_API_KEY env. NOTE: pulled forward from v0.2 per user direction — OpenAI is the default, inverting PRD §5.5.2.",
       "category": "api",
       "milestone": "v0.1",
-      "implemented": false,
+      "implemented": true,
       "test_type": "integration",
-      "tested": false,
-      "test_notes": "",
+      "tested": true,
+      "test_notes": "internal/llm/{openai,factory}.go + 11 tests. OpenAI tests use httptest /v1/chat/completions: Name/Model accessors, default model = gpt-4o-mini, missing-key actionable error mentioning OPENAI_API_KEY + --llm ollama, successful CreateChatCompletion round-trip with Bearer auth, JSONSchema passed via response_format=json_schema with strict=true, ctx cancellation. Factory tests: defaults to openai, missing key returns actionable error, --llm ollama returns Ollama, unknown provider rejected, --openai-key beats env. CLI default flipped to --llm=openai; --openai-key flag added; help text updated.",
       "added_in_session": "2026-05-28"
     },
     {

@@ -15,6 +15,8 @@ import (
 	"github.com/odebodeopeyemi/gitbrag/internal/extraction"
 	"github.com/odebodeopeyemi/gitbrag/internal/identity"
 	"github.com/odebodeopeyemi/gitbrag/internal/llm"
+	"github.com/odebodeopeyemi/gitbrag/internal/model"
+	"github.com/odebodeopeyemi/gitbrag/internal/output"
 	"github.com/spf13/cobra"
 )
 
@@ -117,13 +119,22 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 		return err
 	}
 
-	if opts.DryRun {
-		fmt.Fprintf(out, "gitbrag %s — DRY RUN: previewing prompts for %d repo(s); LLM will NOT be called\n\n", Version, len(repos))
+	var provider llm.Provider
+	if !opts.DryRun {
+		provider, err = llm.New(llm.FactoryOptions{
+			Provider:  opts.LLM,
+			Model:     opts.Model,
+			OpenAIKey: opts.OpenAIKey,
+		})
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "gitbrag %s — analyzing %d repo(s) with %s/%s\n", Version, len(repos), provider.Name(), provider.Model())
 	} else {
-		fmt.Fprintf(out, "gitbrag %s — analyzing %d repo(s)\n", Version, len(repos))
+		fmt.Fprintf(out, "gitbrag %s — DRY RUN: previewing prompts for %d repo(s); LLM will NOT be called\n\n", Version, len(repos))
 	}
 
-	total := 0
+	var accs []model.Accomplishment
 	for _, r := range repos {
 		email, err := identity.ForRepo(r)
 		if err != nil {
@@ -138,7 +149,6 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 		if err != nil {
 			return err
 		}
-		total += len(contribs)
 
 		if opts.DryRun {
 			if len(contribs) == 0 {
@@ -154,13 +164,95 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 			continue
 		}
 
-		fmt.Fprintf(out, "  - %s  (author: %s, commits: %d)\n", r, email, len(contribs))
+		if len(contribs) == 0 {
+			fmt.Fprintf(out, "  - %s  (author: %s): 0 commits — skipping\n", r, email)
+			continue
+		}
+		prompt, err := llm.BuildRepoPrompt(r, contribs)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(out, "  - %s  (author: %s, %d commits) → asking %s ...\n", r, email, len(contribs), provider.Name())
+		resp, err := provider.Complete(ctx, llm.CompletionRequest{
+			Prompt:     prompt,
+			JSONSchema: llm.AccomplishmentSchema(),
+		})
+		if err != nil {
+			return err
+		}
+		parsed, err := llm.DecodeAccomplishment(resp.Text)
+		if err != nil {
+			return fmt.Errorf("decode response for %s: %w", r, err)
+		}
+		accs = append(accs, model.Accomplishment{
+			Cluster: model.Cluster{
+				Name:          r,
+				Repos:         []string{r},
+				StartDate:     firstDate(contribs),
+				EndDate:       lastDate(contribs),
+				Contributions: contribs,
+			},
+			Title:        parsed.Title,
+			StarBullet:   parsed.StarBullet,
+			Confidence:   parsed.Confidence,
+			EvidenceRefs: parsed.EvidenceRefs,
+		})
 	}
 
-	if !opts.DryRun {
-		fmt.Fprintf(out, "extracted %d total commit(s); LLM and output stages not wired yet (feat-009 onward).\n", total)
+	if opts.DryRun {
+		return nil
 	}
+	if len(accs) == 0 {
+		fmt.Fprintln(out, "No accomplishments generated (no matching commits in any repo).")
+		return nil
+	}
+
+	reportPath := opts.Output
+	if reportPath == "" {
+		reportPath = fmt.Sprintf("gitbrag-report-%s.md", time.Now().Format("20060102-150405"))
+	}
+	f, err := os.Create(reportPath)
+	if err != nil {
+		return fmt.Errorf("create %s: %w", reportPath, err)
+	}
+	defer f.Close()
+
+	report := output.MarkdownReport{
+		GeneratedAt:     time.Now(),
+		Accomplishments: accs,
+	}
+	if err := report.Render(f); err != nil {
+		return fmt.Errorf("render report: %w", err)
+	}
+	fmt.Fprintf(out, "\nWrote %s (%d accomplishment%s)\n", reportPath, len(accs), plural(len(accs)))
 	return nil
+}
+
+func firstDate(cs []model.Contribution) time.Time {
+	var t time.Time
+	for _, c := range cs {
+		if t.IsZero() || c.Date.Before(t) {
+			t = c.Date
+		}
+	}
+	return t
+}
+
+func lastDate(cs []model.Contribution) time.Time {
+	var t time.Time
+	for _, c := range cs {
+		if t.IsZero() || c.Date.After(t) {
+			t = c.Date
+		}
+	}
+	return t
+}
+
+func plural(n int) string {
+	if n == 1 {
+		return ""
+	}
+	return "s"
 }
 
 // parseDate parses YYYY-MM-DD into time.Time, returning the zero value for
