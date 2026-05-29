@@ -1,5 +1,6 @@
 {
   "type": "object",
+  "additionalProperties": false,
   "properties": {
     "title": {
       "type": "string",
@@ -11,8 +12,6 @@
     },
     "confidence": {
       "type": "number",
-      "minimum": 0,
-      "maximum": 1,
       "description": "Self-rated confidence (0-1) that the bullet is well-supported by the supplied evidence."
     },
     "evidence_refs": {

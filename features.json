@@ -1,6 +1,6 @@
 {
   "project": "gitbrag",
-  "last_updated": "2026-05-28",
+  "last_updated": "2026-05-29",
   "notes": "Features derived from gitbrag-PRD.md. v0.1 MVP items are flagged with milestone=v0.1; later items track the roadmap (PRD §10).",
   "features": [
     {
@@ -114,13 +114,13 @@
     {
       "id": "feat-010",
       "name": "v0.1 end-to-end smoke test",
-      "description": "Run `gitbrag <fixture-repo>` against a real local repo with Ollama running; verify a non-empty Markdown report is produced and at least one bullet references a real commit.",
+      "description": "Run gitbrag against a real local repo with the default OpenAI provider; verify a non-empty Markdown report is produced and at least one bullet references a real commit. Original scope said Ollama; updated to OpenAI since OpenAI is now the default provider per user direction.",
       "category": "infra",
       "milestone": "v0.1",
-      "implemented": false,
+      "implemented": true,
       "test_type": "manual",
-      "tested": false,
-      "test_notes": "",
+      "tested": true,
+      "test_notes": "Live OpenAI run on 2026-05-29 against this repo: 13 commits → gpt-4o-mini → gitbrag-report-20260529-161630.md. Output contains title 'Enhanced Local Git Extraction Feature', a 2-sentence STAR bullet, evidence_refs [4430ac3f, 1cdc4a23, f9b7b51a] linking back to real commits (verified against git log), and confidence 0.9. Required a one-line schema fix: OpenAI strict json_schema mode rejects schemas without additionalProperties:false and disallows minimum/maximum keywords; templates/schema_accomplishment.json was updated accordingly. .env is gitignored so OPENAI_API_KEY won't leak.",
       "added_in_session": "2026-05-28"
     },
     {
