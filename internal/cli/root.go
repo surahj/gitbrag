@@ -32,8 +32,10 @@ type Options struct {
 	Authors []string // override identities; empty = auto-detect from ~/.gitconfig
 	LLM       string // "openai" (default) or "ollama" — inverts PRD §5.5.2 per user direction
 	Model     string // provider-specific model name; empty = provider default
-	OpenAIKey string // overrides OPENAI_API_KEY env var
-	Output    string // output file path; empty = auto-name gitbrag-report-{timestamp}.md
+	OpenAIKey         string // overrides OPENAI_API_KEY env var
+	EnrichFromGitHub  bool   // pull PR titles + descriptions via GitHub API
+	GitHubToken       string // overrides GITHUB_TOKEN env var
+	Output            string // output file path; empty = auto-name gitbrag-report-{timestamp}.md
 	DryRun  bool     // build prompts and print them; never call the LLM (PRD §5.5.4 preview)
 	Verbose bool
 }
@@ -75,6 +77,8 @@ v0.1 MVP: pass one or more repo paths. See gitbrag-PRD.md for the full design.`,
 	f.StringVar(&opts.LLM, "llm", "openai", "LLM provider: openai (default) or ollama (local, privacy-conscious)")
 	f.StringVar(&opts.Model, "model", "", "provider-specific model name (e.g. gpt-4o, gpt-4o-mini, llama3)")
 	f.StringVar(&opts.OpenAIKey, "openai-key", "", "OpenAI API key (overrides $OPENAI_API_KEY)")
+	f.BoolVar(&opts.EnrichFromGitHub, "enrich-from-github", false, "pull PR titles + descriptions via the GitHub API (recommended for teams that write good PRs but terse commits)")
+	f.StringVar(&opts.GitHubToken, "github-token", "", "GitHub token for --enrich-from-github (overrides $GITHUB_TOKEN)")
 	f.StringVarP(&opts.Output, "output", "o", "", "output file path (default: gitbrag-report-{timestamp}.md)")
 	f.BoolVar(&opts.DryRun, "dry-run", false, "build LLM prompts and print them to stdout; never call the LLM")
 	f.BoolVarP(&opts.Verbose, "verbose", "v", false, "verbose logging")
@@ -148,6 +152,28 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 		})
 		if err != nil {
 			return err
+		}
+
+		if opts.EnrichFromGitHub {
+			token := opts.GitHubToken
+			if token == "" {
+				token = os.Getenv("GITHUB_TOKEN")
+			}
+			if token == "" {
+				return fmt.Errorf("--enrich-from-github needs a GitHub token: set GITHUB_TOKEN or pass --github-token")
+			}
+			before := time.Now()
+			contribs, err = extraction.EnrichWithGitHub(ctx, r, token, contribs, "")
+			if err != nil {
+				return fmt.Errorf("enrich %s with GitHub: %w", r, err)
+			}
+			n := 0
+			for _, c := range contribs {
+				if c.PRNumber != nil {
+					n++
+				}
+			}
+			fmt.Fprintf(out, "    enriched %d/%d commits with PR data (%s)\n", n, len(contribs), time.Since(before).Round(time.Second))
 		}
 
 		if opts.DryRun {

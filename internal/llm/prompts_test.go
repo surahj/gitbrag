@@ -133,6 +133,36 @@ func TestBuildRepoPrompt_EmptyContribsErrors(t *testing.T) {
 	}
 }
 
+func TestBuildRepoPrompt_IncludesPRDataWhenPresent(t *testing.T) {
+	t0 := time.Date(2025, 1, 15, 10, 0, 0, 0, time.UTC)
+	pr := 142
+	contribs := []model.Contribution{
+		{
+			Repo: "/code/myrepo", SHA: "aaaaaaaabbbb1111", Date: t0,
+			Message:       "wip: stripe webhook",
+			FilesChanged:  []string{"payments/webhook.go"},
+			LinesAdded:    180, LinesRemoved: 4,
+			PRNumber:      &pr,
+			PRTitle:       "Add idempotent stripe webhook handler",
+			PRDescription: "Implements dedup keyed on Stripe event ID; fixes the duplicate-charge incident from last week.",
+		},
+	}
+	prompt, err := BuildRepoPrompt("/code/myrepo", contribs)
+	if err != nil {
+		t.Fatalf("BuildRepoPrompt: %v", err)
+	}
+	wants := []string{
+		"PR #142",
+		"PR: Add idempotent stripe webhook handler",
+		"Implements dedup keyed on Stripe event ID",
+	}
+	for _, w := range wants {
+		if !strings.Contains(prompt, w) {
+			t.Errorf("prompt missing %q\n--- prompt ---\n%s", w, prompt)
+		}
+	}
+}
+
 func TestAccomplishmentsSchema_IsValidJSON(t *testing.T) {
 	var v any
 	if err := json.Unmarshal(AccomplishmentsSchema(), &v); err != nil {

@@ -53,10 +53,17 @@ File areas touched (top {{len .FileAreas}}):
   - {{.Path}} ({{.Count}} file change{{if ne .Count 1}}s{{end}})
 {{- end}}
 {{end}}
-Sample commits (largest impact first, full message bodies):
+Sample commits (largest impact first, full message bodies; PR title and body
+included when GitHub enrichment is on — PR context often carries the "why"):
 {{range .Samples -}}
 ---
-{{.Date}}  {{.SHA}}  +{{.LinesAdded}}/-{{.LinesRemoved}}
+{{.Date}}  {{.SHA}}  +{{.LinesAdded}}/-{{.LinesRemoved}}{{if .PRNumber}}  PR #{{.PRNumber}}{{end}}
 {{.Message}}
+{{if .PRTitle}}
+PR: {{.PRTitle}}
+{{- if .PRDescription}}
 
+{{.PRDescription}}
+{{- end}}
+{{end}}
 {{end}}

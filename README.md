@@ -86,6 +86,24 @@ set -a; . ./.env; set +a
 
 > Prefer to keep everything local? Skip this — see [Ollama setup](#option-b-ollama-local-private) below.
 
+### 1b. *(Optional but recommended)* GitHub PR enrichment
+
+If your team writes good PR descriptions but terse commit messages, pulling PR context dramatically improves the bullets. Add a token:
+
+```bash
+export GITHUB_TOKEN=ghp_...
+```
+
+Then pass `--enrich-from-github`:
+
+```bash
+./bin/gitbrag ~/code/my-service --enrich-from-github
+```
+
+The token only needs read access. For a fine-grained PAT: select the repos you care about + `Contents: read` and `Pull requests: read`. For a classic PAT: `repo` (private) or `public_repo` (public-only).
+
+The enrichment is auto-skipped for repos that don't have a `github.com` `origin` remote — no error, no flag toggling needed per repo.
+
 ### 2. Run against any local clone
 
 ```bash
@@ -175,6 +193,8 @@ ollama serve  # leave this running in another terminal
 | `--llm {openai,ollama}` | `openai` | Which provider to use |
 | `--model NAME` | provider default | Model tag (e.g. `gpt-4o`, `gpt-4o-mini`, `llama3`) |
 | `--openai-key KEY` | `$OPENAI_API_KEY` | Inline OpenAI key |
+| `--enrich-from-github` | `false` | Pull PR titles + descriptions via the GitHub API. Big quality jump if your team writes good PRs but terse commits |
+| `--github-token TOKEN` | `$GITHUB_TOKEN` | GitHub token for the enrichment fetch |
 | `-o, --output PATH` | `./gitbrag-report-{timestamp}.md` | Output file |
 | `--dry-run` | `false` | Print prompts; skip the LLM call |
 | `-v, --verbose` | `false` | Verbose logging |

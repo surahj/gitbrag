@@ -116,11 +116,14 @@ type fileAreaTally struct {
 }
 
 type sampleCommit struct {
-	SHA          string
-	Date         string
-	Message      string
-	LinesAdded   int
-	LinesRemoved int
+	SHA           string
+	Date          string
+	Message       string
+	LinesAdded    int
+	LinesRemoved  int
+	PRNumber      *int
+	PRTitle       string
+	PRDescription string
 }
 
 func aggregateRepo(repoPath string, contribs []model.Contribution) repoPromptData {
@@ -168,11 +171,14 @@ func aggregateRepo(repoPath string, contribs []model.Contribution) repoPromptDat
 	for i := 0; i < n; i++ {
 		s := sorted[i]
 		samples[i] = sampleCommit{
-			SHA:          shortSHA(s.SHA),
-			Date:         s.Date.Format("2006-01-02"),
-			Message:      strings.TrimSpace(s.Message),
-			LinesAdded:   s.LinesAdded,
+			SHA:           shortSHA(s.SHA),
+			Date:          s.Date.Format("2006-01-02"),
+			Message:       strings.TrimSpace(s.Message),
+			LinesAdded:    s.LinesAdded,
 			LinesRemoved: s.LinesRemoved,
+			PRNumber:      s.PRNumber,
+			PRTitle:       strings.TrimSpace(s.PRTitle),
+			PRDescription: strings.TrimSpace(s.PRDescription),
 		}
 	}
 

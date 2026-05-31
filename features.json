@@ -163,14 +163,14 @@
     {
       "id": "feat-013",
       "name": "GitHub API enrichment",
-      "description": "--enrich-from-github adds PR titles/descriptions, review comments, issue titles, and repo metadata to extraction output.",
+      "description": "--enrich-from-github adds PR titles/descriptions to extraction output. PRD §5.3.2 also lists review comments, issue titles, and repo metadata — those are deferred until needed. Pulled forward from v0.2 because per-commit metadata is too sparse for engineers with terse commit messages.",
       "category": "data",
-      "milestone": "v0.2",
-      "implemented": false,
+      "milestone": "post-v0.1",
+      "implemented": true,
       "test_type": "integration",
-      "tested": false,
-      "test_notes": "",
-      "added_in_session": "2026-05-28"
+      "tested": true,
+      "test_notes": "internal/extraction/github.go: DetectGitHubRemote (handles https/SCP/ssh forms), EnrichWithGitHub (auto-skips when no GitHub remote or no token; per-commit soft-fail on 404; honors ctx cancellation). 8 tests using google/go-github/v66 against an httptest fake API: URL parser covers all 3 GitHub remote forms + non-github rejects, remote detection happy/no-github/no-remote paths, enrichment no-token/no-remote/happy/ctx-cancel. Prompt template extended to render PR #number, PR title, and PR body under each sample commit when present; verified via TestBuildRepoPrompt_IncludesPRDataWhenPresent. CLI flags: --enrich-from-github and --github-token (overrides $GITHUB_TOKEN). README updated with GitHub PAT setup instructions. Live smoke against a real GitHub repo deferred — requires user to provide a token; httptest coverage is complete.",
+      "added_in_session": "2026-05-29"
     },
     {
       "id": "feat-014",
