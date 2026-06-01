@@ -138,15 +138,15 @@
     },
     {
       "id": "feat-011",
-      "name": "Scan mode",
-      "description": "`gitbrag scan <DIR> [--depth 3]` — recursively find .git directories, skipping node_modules/vendor/etc.",
+      "name": "Smart-path discovery (replaces scan subcommand)",
+      "description": "Folded the PRD §5.1.2 `gitbrag scan <DIR>` subcommand into smart auto-detection in the existing path arg: each path can now be either a git repo or a parent folder of repos, expanded up to --scan-depth (default 3). UX is strictly better than the PRD's two-subcommand split. Excludes node_modules/vendor/dist/build/target/.venv/.tox/__pycache__/hidden dirs by default; --scan-exclude adds more.",
       "category": "data",
-      "milestone": "v0.2",
-      "implemented": false,
+      "milestone": "post-v0.1",
+      "implemented": true,
       "test_type": "unit",
-      "tested": false,
-      "test_notes": "",
-      "added_in_session": "2026-05-28"
+      "tested": true,
+      "test_notes": "internal/discovery/paths.go refactored. Options{MaxDepth, Excludes}. 13 tests covering explicit repos (happy/dup/relative→absolute/missing/file-not-dir/empty-folder-errors/error-aggregation/empty-input), folder scan (expands, respects MaxDepth, skips default excludes, skips hidden dirs, doesn't recurse into nested repos), mixed inputs, and custom excludes. CLI flags --scan-depth and --scan-exclude wired; CLI all-flags test extended. Smoke against ~/Desktop/choplife/micro-service auto-discovered 39 services in one command.",
+      "added_in_session": "2026-06-01"
     },
     {
       "id": "feat-012",

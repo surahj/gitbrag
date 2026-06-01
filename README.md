@@ -118,6 +118,12 @@ You'll get a `gitbrag-report-YYYYMMDD-HHMMSS.md` in the current directory. Open 
 # Multiple repos
 ./bin/gitbrag ~/code/api ~/code/web ~/code/worker
 
+# A whole folder of repos (auto-discovers all nested git repos)
+./bin/gitbrag ~/code
+
+# Mix repos and folders
+./bin/gitbrag ~/code/my-service ~/work/microservices
+
 # Just the last year
 ./bin/gitbrag ~/code/my-service --since 2025-01-01
 
@@ -127,6 +133,22 @@ You'll get a `gitbrag-report-YYYYMMDD-HHMMSS.md` in the current directory. Open 
 # Higher-quality model
 ./bin/gitbrag ~/code/my-service --model gpt-4o
 ```
+
+### Working on microservices? Point gitbrag at the parent folder.
+
+If your work spans multiple services, keep them under one parent folder (e.g. `~/work/<company>/services/`) and point gitbrag at the folder:
+
+```bash
+./bin/gitbrag ~/work/acme/services --since 2025-01-01
+```
+
+gitbrag auto-discovers every git repo nested up to 3 levels deep, skipping `node_modules`, `vendor`, `dist`, `build`, and other common noise. **Why it matters:** surveying every service in one run gives the LLM your full footprint across the platform — including the cross-service projects that no single repo's history captures alone (e.g. "shipped the checkout flow" touching `cart-service`, `payment-service`, and `frontend-web`).
+
+Today each service produces its own section. Future versions (v0.3) will detect work spanning multiple services and group them as one project — the parent-folder pattern future-proofs your workflow.
+
+Knobs for folder mode:
+- `--scan-depth N` — recurse limit (default 3)
+- `--scan-exclude experiments,playground` — skip extra directory names beyond the built-in list
 
 ---
 
@@ -186,7 +208,9 @@ ollama serve  # leave this running in another terminal
 
 | Flag | Default | What it does |
 |---|---|---|
-| `[PATHS...]` | *(required)* | One or more local repo paths |
+| `[PATHS...]` | *(required)* | One or more paths. Each path can be either a git repo or a parent folder containing git repos (auto-discovered up to `--scan-depth`) |
+| `--scan-depth N` | `3` | Max directory depth when expanding a folder path into repos |
+| `--scan-exclude DIR1,DIR2` | `(built-ins)` | Extra directory names to skip; built-ins: `node_modules`, `vendor`, `dist`, `build`, `target`, `.venv`, `.tox`, `__pycache__` |
 | `--since YYYY-MM-DD` | *(none)* | Only commits on or after this date |
 | `--until YYYY-MM-DD` | *(none)* | Only commits on or before this date |
 | `--author EMAIL` | *(auto from gitconfig)* | Override author email; reserved for v0.2 alias support |

@@ -35,6 +35,8 @@ type Options struct {
 	OpenAIKey         string // overrides OPENAI_API_KEY env var
 	EnrichFromGitHub  bool   // pull PR titles + descriptions via GitHub API
 	GitHubToken       string // overrides GITHUB_TOKEN env var
+	ScanDepth         int    // max depth when expanding a folder path into nested repos; 0 = default 3
+	ScanExclude       []string // additional dir names to skip when scanning folders
 	Output            string // output file path; empty = auto-name gitbrag-report-{timestamp}.md
 	DryRun  bool     // build prompts and print them; never call the LLM (PRD §5.5.4 preview)
 	Verbose bool
@@ -79,6 +81,8 @@ v0.1 MVP: pass one or more repo paths. See gitbrag-PRD.md for the full design.`,
 	f.StringVar(&opts.OpenAIKey, "openai-key", "", "OpenAI API key (overrides $OPENAI_API_KEY)")
 	f.BoolVar(&opts.EnrichFromGitHub, "enrich-from-github", false, "pull PR titles + descriptions via the GitHub API (recommended for teams that write good PRs but terse commits)")
 	f.StringVar(&opts.GitHubToken, "github-token", "", "GitHub token for --enrich-from-github (overrides $GITHUB_TOKEN)")
+	f.IntVar(&opts.ScanDepth, "scan-depth", 0, "max directory depth when a path is a folder of repos (default 3)")
+	f.StringSliceVar(&opts.ScanExclude, "scan-exclude", nil, "additional directory names to skip when scanning folders; repeatable")
 	f.StringVarP(&opts.Output, "output", "o", "", "output file path (default: gitbrag-report-{timestamp}.md)")
 	f.BoolVar(&opts.DryRun, "dry-run", false, "build LLM prompts and print them to stdout; never call the LLM")
 	f.BoolVarP(&opts.Verbose, "verbose", "v", false, "verbose logging")
@@ -118,7 +122,10 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 		return err
 	}
 
-	repos, err := discovery.FromPaths(opts.Paths)
+	repos, err := discovery.FromPaths(opts.Paths, discovery.Options{
+		MaxDepth: opts.ScanDepth,
+		Excludes: opts.ScanExclude,
+	})
 	if err != nil {
 		return err
 	}
