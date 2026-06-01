@@ -1,52 +1,62 @@
 # Current Session State
-**Date:** 2026-05-29
-**Session goal:** v0.1 MVP — ship a working end-to-end pipeline.
-
-## Status
-v0.1 MVP is **complete**. All 10 v0.1 features in `features.json` are `implemented: true` and `tested: true`. End-to-end live OpenAI run succeeded against this repo on 2026-05-29 (see `feat-010` test notes).
+**Date:** 2026-06-01
+**Project status:** v0.1 MVP shipped + three post-v0.1 refinements landed.
 
 ## What works today
-- `gitbrag <PATHS...>` — pass one or more local repo paths.
-- Auto-detects your `user.email` from repo-local `.git/config` → global `~/.gitconfig`.
+
+A single `./bin/gitbrag <PATHS...>` command that:
+- Accepts a mix of explicit repo paths and **parent folders of repos** (auto-discovers nested git repos up to `--scan-depth`, default 3). Smoke: 39 microservices found in one folder pass.
+- Auto-detects your `user.email` per repo (repo-local first, then global `~/.gitconfig`).
 - Filters commits by author + optional `--since` / `--until` window.
-- Extracts commit messages, file paths, line stats, `Co-authored-by:` trailers via `go-git`. **No source code, file contents, or diffs ever leave the process** — guarded by `TestContribution_NoForbiddenFields` in the model package.
-- Builds a STAR-format prompt via an embedded template; previewable with `--dry-run`.
-- Calls the LLM (default: OpenAI `gpt-4o-mini`; opt-in `--llm ollama`) with a structured-output JSON schema.
-- Renders a Markdown report to `./gitbrag-report-{timestamp}.md` (or `-o <path>`).
-- Friendly error when OpenAI key is missing: points at `OPENAI_API_KEY`, `--openai-key`, and the `--llm ollama` escape hatch.
-- SIGINT cancellation wired through `signal.NotifyContext` → `ctx`.
+- Optionally pulls **PR titles + descriptions** from GitHub via `--enrich-from-github` for richer prompt context.
+- Builds a STAR-format prompt per repo (previewable with `--dry-run`) and asks an LLM (OpenAI `gpt-4o-mini` by default; `--llm ollama` for fully local) for **multiple distinct accomplishment themes**, not one collapsed bullet.
+- Renders a Markdown report grouped by repo, each theme carrying title + multi-paragraph narrative + key-work bullets + impact + file areas + resume bullet + evidence SHAs + confidence.
+- Output goes to `./gitbrag-report-{timestamp}.md` unless `-o` says otherwise.
 
 ## Tests
-- 56 unit/integration tests across 7 packages, all green: `go test ./...`.
+- **76 tests** across 7 packages, all green: `go test ./... -count=1`.
 - `go vet ./...` clean.
 
-## Bookkeeping that landed this session
-- `README.md` — quick start, all flags, privacy/cost notes.
-- `.gitignore` covers `.env*` so `OPENAI_API_KEY` can't be committed.
-- Memory: `feedback-llm-default-provider` records that OpenAI is the default and Ollama is opt-in (inverts PRD §5.5.2 by user direction). Do not "fix" the default back based on the PRD.
-- `feat-014` (OpenAI provider) was pulled forward from v0.2 into v0.1 to support the default-provider change.
+## Memory pinned for future sessions
+- **OpenAI is the default LLM** (Ollama is opt-in via `--llm ollama`). This inverts PRD §5.5.2 per user direction. Don't "fix" the default back.
+- **Test-before-commit:** for milestone or multi-file commits, run the full uncached suite + `go vet` + a binary smoke and **ask** before reaching for `git commit`.
 
-## In progress
-Nothing. v0.1 MVP shipped.
+## Currently open question
+**How to make the report more accurate for work repos where commit messages are terse.** Three families discussed but not built:
+- **A — Structural digest** — extract function signatures, test names, type names from diffs locally; no source leak (~3hr)
+- **B — Per-file diff stats + path richness** — no source leak, lowest effort (~30min)
+- **C — Two-stage local-cloud hybrid** — local Ollama summarizes diffs, only summaries to OpenAI; no source leak (~3-4hr)
+- **`--include-diffs`** — full source goes to OpenAI; only appropriate for personal projects, NOT employer code
 
-## Blockers
-None.
+User leaning toward C for work-repo accuracy. Decision pending after a real-world run on the full microservice tree.
+
+## Recent commits
+```
+af2a684 feat(feat-011): smart-path discovery — repo or folder, auto-detected
+5a5f714 feat(feat-013): GitHub PR enrichment via --enrich-from-github
+b024cdb feat(feat-023): detailed multi-bullet report per repo
+c8f6b6c feat(feat-010): close v0.1 MVP — strict-mode schema fix + live OpenAI smoke + progress sync
+c9a08a8 docs: add README with quick start, flag reference, privacy + cost notes
+7011ba8 chore: ignore .env files so secrets never get committed
+e465982 feat(feat-009): Markdown renderer + end-to-end pipeline wiring
+```
 
 ## To pick up from here
 
-Next session options, in roughly priority order:
+1. **Read the full-folder run.** User ran gitbrag against the choplife microservice tree (39 services); `gitbrag-report-20260601-104303.md` is on disk (gitignored). Look at it. Decide what's missing.
+2. **Pick a diff-handling path based on observed gaps:**
+   - If the bullets are good enough → ship Family B for the small accuracy bump, call it done.
+   - If terse-commit services produced weak bullets → build Family C (the elegant answer for work repos).
+   - If user gives explicit OK for source-to-OpenAI on personal projects → also build `--include-diffs` as an opt-in.
+3. **After diff strategy lands:** the next high-leverage PRD step is `feat-016` (cross-repo clustering). The smart-paths refactor we just shipped is the right input for it — when 39 services are surveyed together, clustering can finally detect work that spans multiple repos.
 
-1. **v0.2 scope** — start with `feat-011` (scan mode `gitbrag scan ~/code`) or `feat-015` (author identity aliases + `~/.gitbrag/identity.yaml`). These two unblock most multi-repo workflows.
-2. **GitHub enrichment** (`feat-012` + `feat-013`) — adds PR titles/descriptions and review-comment signal to the prompt. Largest quality jump for the bullets.
-3. **Polish before sharing publicly**:
-   - Add `LICENSE` (MIT per PRD §6.4).
-   - Add `CONTRIBUTING.md` + issue/PR templates.
-   - Set up GitHub Actions for `go test` + `go vet` + `golangci-lint`.
-   - Stand up `goreleaser` config for cross-platform binaries (`feat-021`).
-4. **Quality** — `feat-019` SQLite prompt cache so re-runs don't re-spend OpenAI credits.
-
-## Notes for future sessions
-- Module path baked into `go.mod`: `github.com/odebodeopeyemi/gitbrag`. Update if the canonical remote ends up elsewhere; a single `go mod edit -module ...` + `find . -name '*.go' -exec sed ...` handles it.
-- OpenAI strict json_schema mode quirks: every object needs `additionalProperties: false`, every property must be in `required`, and constraint keywords like `minimum`/`maximum`/`pattern` are rejected. Keep that in mind if you add new structured-output schemas.
-- The bullet quality from `gpt-4o-mini` is decent but a bit dramatic. `--model gpt-4o` produces more grounded output if cost is acceptable.
-- All v0.1 wiring lives in `internal/cli/root.go::defaultRun`. As more stages land (clustering, multiple providers), this function will want to be split — it's at the boundary of "still readable" now.
+## Other roadmap items still ahead
+- `feat-012` — GitHub user mode (`gitbrag user @handle`)
+- `feat-015` — author identity aliases (`~/.gitbrag/identity.yaml`)
+- `feat-017` — JSON / resume output formats
+- `feat-018` — interactive refinement
+- `feat-019` — SQLite prompt cache
+- `feat-020` — Viper config layering
+- `feat-021` — goreleaser release pipeline
+- `feat-022` — OSS readiness docs (LICENSE, CONTRIBUTING.md, GH templates)
+- The user separately asked for a `gitbrag summarize` subcommand that compresses a detailed report into resume-ready bullets. Not yet built; deferred until the detail side is stable.

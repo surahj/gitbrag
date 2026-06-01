@@ -48,11 +48,16 @@ Flow: discovery → identity resolution → extraction → clustering → LLM sy
 - **Distribution:** `goreleaser` — Homebrew tap, GitHub Releases, Docker image, all from one config.
 - **Privacy invariant:** source code, file contents, and diffs are NEVER sent to LLMs. Only metadata (commit messages, PR titles/descriptions, file paths, stats).
 
-## v0.1 MVP cut (PRD §9)
+## v0.1 MVP — shipped, plus three post-v0.1 refinements
 
-In: `gitbrag <PATHS...>` only; local git only; OpenAI (default) + Ollama (opt-in); Markdown output only; one section per repo (no clustering); author email from `~/.gitconfig`.
+**v0.1 MVP (closed):** `gitbrag <PATHS...>` only; local git only; OpenAI (default) + Ollama (opt-in); Markdown output only; one section per repo (no clustering); author email from `~/.gitconfig`.
 
-Out until later: scan mode, GitHub user mode, GitHub API enrichment, clustering, json/resume formats, interactive refinement.
+**Post-v0.1 (shipped, all gated through smart auto-detection):**
+- `feat-023` — multi-bullet detailed report per repo (narrative + key work + impact + file areas + resume bullet + evidence, per theme).
+- `feat-013` — `--enrich-from-github` pulls PR titles + descriptions via the GitHub API.
+- `feat-011` — smart-path discovery. Each path arg can be a repo OR a parent folder of repos (folded the PRD's `scan` subcommand into the main command).
+
+**Still out for later (PRD roadmap):** GitHub user mode (`feat-012`), author identity aliases (`feat-015`), cross-repo clustering (`feat-016`), JSON/resume output (`feat-017`), interactive refinement (`feat-018`), SQLite prompt cache (`feat-019`), Viper config (`feat-020`), goreleaser (`feat-021`), OSS readiness docs (`feat-022`).
 
 ## Where things live
 

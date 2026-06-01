@@ -1,7 +1,7 @@
 {
   "project": "gitbrag",
-  "last_updated": "2026-05-29",
-  "post_v0_1_notes": "v0.1 MVP closed. Post-MVP refinements track here. feat-023: detailed multi-bullet report. feat-013: GitHub enrichment pulled forward from v0.2.",
+  "last_updated": "2026-06-01",
+  "post_v0_1_notes": "v0.1 MVP closed. Post-MVP refinements: feat-023 (detailed multi-bullet report), feat-013 (GitHub PR enrichment, pulled forward from v0.2), feat-011 (smart-path discovery — folded the scan subcommand into the main path arg).",
   "notes": "Features derived from gitbrag-PRD.md. v0.1 MVP items are flagged with milestone=v0.1; later items track the roadmap (PRD §10).",
   "features": [
     {
