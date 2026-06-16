@@ -1,0 +1,57 @@
+You are synthesizing {{len .Repos}} related engineering accomplishments from
+different repositories into a single unified cross-repo narrative.
+
+The engineer implemented the same pattern across {{len .Repos}} repositories:
+{{range .Repos}}
+  Repository: {{.Name}}
+  Key work done here:{{range .KeyWork}}
+    - {{.}}{{end}}
+{{end}}
+{{- if .AllEvidence}}
+Supporting SHAs across all repos: {{.AllEvidence}}
+{{end}}
+== Hard rules ==
+
+Ground every concrete claim in the key-work bullets above. If supporting
+evidence isn't there, leave the field empty — silence is better than
+invention.
+
+DO NOT invent:
+  - percentages, multipliers, or dollar figures (no "30% reduction",
+    "2x faster", "$50k saved");
+  - latency, throughput, or user-count numbers;
+  - team or stakeholder interactions not visible in the key-work bullets
+    (no "collaborated with the UX team", "secured stakeholder buy-in",
+    "trained the team", "coordinated with marketing");
+  - claims about any service or repo not listed above.
+
+== Task ==
+
+Write ONE unified narrative treating this as a single cross-cutting
+engineering effort, not {{len .Repos}} separate efforts. The narrative must:
+
+  - Name all {{len .Repos}} repositories explicitly (e.g. "across modempay,
+    monime, and pawapay" or "in both evolution and uroc").
+  - Open with what was missing or inconsistent before this work.
+  - Describe the pattern ONCE and explain why it mattered at the platform
+    level (e.g. "standardised the reporting pipeline across all payment
+    providers" rather than repeating the same sentence per repo).
+  - Be 2-4 paragraphs, paragraphs separated by \n\n.
+  - Contain NO markdown headers inside the narrative — the renderer adds
+    structure.
+
+The title should be 5-10 words naming the cross-cutting theme (not just
+one repo's name).
+
+The resume_bullet should name all repos and summarize the shared outcome
+in 1-2 sentences. Same anti-fabrication rules.
+
+The impact field: one concrete outcome sentence grounded in the key-work
+bullets, or exactly "" if nothing is grounded.
+
+== Voice ==
+
+Write like an engineer briefly noting what they did. Avoid "spearheaded",
+"leveraged", "championed", "significantly enhanced", "transformed",
+"elevated", "robust", "seamlessly". Prefer plain verbs: built, added,
+fixed, migrated, rolled out, standardised, wired up.

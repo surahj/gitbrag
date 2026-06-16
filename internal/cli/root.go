@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/odebodeopeyemi/gitbrag/internal/clustering"
 	"github.com/odebodeopeyemi/gitbrag/internal/discovery"
 	"github.com/odebodeopeyemi/gitbrag/internal/extraction"
 	"github.com/odebodeopeyemi/gitbrag/internal/identity"
@@ -42,6 +43,7 @@ type Options struct {
 	Output            string // output file path; empty = auto-name gitbrag-report-{timestamp}.md
 	MinSignificance   string // floor tier to include: headline|notable|routine (default notable)
 	IncludeRoutine    bool   // sugar: include routine themes too (sets effective floor to routine)
+	NoCluster         bool   // skip cross-repo clustering pass
 	DryRun  bool     // build prompts and print them; never call the LLM (PRD §5.5.4 preview)
 	Verbose bool
 }
@@ -90,6 +92,7 @@ v0.1 MVP: pass one or more repo paths. See gitbrag-PRD.md for the full design.`,
 	f.StringVarP(&opts.Output, "output", "o", "", "output file path (default: gitbrag-report-{timestamp}.md)")
 	f.StringVar(&opts.MinSignificance, "min-significance", "notable", "lowest tier to include: headline | notable | routine")
 	f.BoolVar(&opts.IncludeRoutine, "include-routine", false, "include routine themes (scaffolding, one-line fixes, repeated plumbing); same as --min-significance routine")
+	f.BoolVar(&opts.NoCluster, "no-cluster", false, "skip cross-repo clustering pass (keep one section per repo)")
 	f.BoolVar(&opts.DryRun, "dry-run", false, "build LLM prompts and print them to stdout; never call the LLM")
 	f.BoolVarP(&opts.Verbose, "verbose", "v", false, "verbose logging")
 
@@ -304,6 +307,12 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 		return nil
 	}
 
+	// Cross-repo clustering: group similar themes from different repos and
+	// re-synthesize each group into one unified accomplishment.
+	if len(accs) > 1 && !opts.NoCluster {
+		accs = runClusteringPass(ctx, out, provider, accs)
+	}
+
 	timestamp := time.Now()
 	reportPath := opts.Output
 	if reportPath == "" {
@@ -385,6 +394,78 @@ func writeSummary(ctx context.Context, provider llm.Provider, accs []model.Accom
 
 	body := fmt.Sprintf("# Summary\n*Generated %s*\n\n%s\n", timestamp.Format(dateLayout), text)
 	return os.WriteFile(path, []byte(body), 0o644)
+}
+
+// runClusteringPass groups similar cross-repo themes and re-synthesizes each
+// multi-repo group into a single merged accomplishment. Failures per group are
+// non-fatal: that group falls back to its original separate accomplishments.
+func runClusteringPass(ctx context.Context, out io.Writer, provider llm.Provider, accs []model.Accomplishment) []model.Accomplishment {
+	groups := clustering.GroupAccomplishments(accs)
+
+	multiCount := 0
+	for _, g := range groups {
+		if len(g) > 1 {
+			multiCount++
+		}
+	}
+	if multiCount == 0 {
+		return accs // nothing to cluster
+	}
+	fmt.Fprintf(out, "\nClustering: %d cross-repo group%s found — re-synthesizing...\n", multiCount, plural(multiCount))
+
+	var result []model.Accomplishment
+	for _, g := range groups {
+		if len(g) == 1 {
+			result = append(result, g[0])
+			continue
+		}
+		merged, err := mergeAccomplishmentGroup(ctx, provider, g)
+		if err != nil {
+			// Non-fatal: keep the originals.
+			fmt.Fprintf(out, "  (merge skipped for %q: %v — keeping separate)\n", g[0].Title, err)
+			result = append(result, g...)
+			continue
+		}
+		repoNames := make([]string, len(g))
+		for i, a := range g {
+			if len(a.Cluster.Repos) > 0 {
+				repoNames[i] = filepath.Base(a.Cluster.Repos[0])
+			}
+		}
+		fmt.Fprintf(out, "  merged %d themes (%s) → %q\n", len(g), strings.Join(repoNames, " + "), merged.Title)
+		result = append(result, merged)
+	}
+	return result
+}
+
+func mergeAccomplishmentGroup(ctx context.Context, provider llm.Provider, group []model.Accomplishment) (model.Accomplishment, error) {
+	prompt, err := llm.BuildMergePrompt(group)
+	if err != nil {
+		return model.Accomplishment{}, err
+	}
+	resp, err := provider.Complete(ctx, llm.CompletionRequest{
+		Prompt:     prompt,
+		JSONSchema: llm.MergeSchema(),
+	})
+	if err != nil {
+		return model.Accomplishment{}, err
+	}
+	theme, err := llm.DecodeMerge(resp.Text)
+	if err != nil {
+		return model.Accomplishment{}, err
+	}
+	return model.Accomplishment{
+		Cluster:      clustering.BuildMergedCluster(group),
+		Title:        theme.Title,
+		Narrative:    theme.Narrative,
+		KeyWork:      clustering.MergeKeyWork(group),
+		Impact:       theme.Impact,
+		FileAreas:    clustering.MergeFileAreas(group),
+		ResumeBullet: theme.ResumeBullet,
+		EvidenceRefs: clustering.MergeEvidenceRefs(group),
+		Confidence:   clustering.AverageConfidence(group),
+		Significance: clustering.MaxSignificance(group),
+	}, nil
 }
 
 func firstDate(cs []model.Contribution) time.Time {

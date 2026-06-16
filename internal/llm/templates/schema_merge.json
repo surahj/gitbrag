@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "5-10 word title naming the cross-repo theme, not just one repo's name."
+    },
+    "narrative": {
+      "type": "string",
+      "description": "Plain past-tense prose, 2-4 paragraphs separated by \\n\\n. Names all repos. Treats all repos as one effort. No markdown headers inside."
+    },
+    "resume_bullet": {
+      "type": "string",
+      "description": "1-2 sentences naming all repos and the shared outcome. No invented numbers or outcomes."
+    },
+    "impact": {
+      "type": "string",
+      "description": "One concrete outcome sentence grounded in the key-work bullets. Exactly empty string if nothing is grounded — do not invent."
+    }
+  },
+  "required": ["title", "narrative", "resume_bullet", "impact"]
+}
