@@ -1,6 +1,7 @@
 {
   "project": "gitbrag",
   "last_updated": "2026-06-16",
+  "post_feat_016_notes": "feat-016 (cross-repo clustering) and feat-019 (SQLite prompt cache) shipped same day. Remaining v0.2+ roadmap: feat-012, feat-015, feat-017, feat-018, feat-020, feat-021, feat-022.",
   "post_v0_1_notes": "v0.1 MVP closed. Post-MVP refinements: feat-023 (detailed multi-bullet report), feat-013 (GitHub PR enrichment, pulled forward from v0.2), feat-011 (smart-path discovery — folded the scan subcommand into the main path arg).",
   "notes": "Features derived from gitbrag-PRD.md. v0.1 MVP items are flagged with milestone=v0.1; later items track the roadmap (PRD §10).",
   "features": [
@@ -235,14 +236,14 @@
     {
       "id": "feat-019",
       "name": "SQLite prompt-response cache",
-      "description": "Cache LLM responses keyed by prompt hash at ~/.gitbrag/cache.db. --no-cache and --clear-cache flags.",
+      "description": "Caches LLM responses at ~/.gitbrag/cache.db, keyed by SHA-256(provider+model+prompt+schema) so any change to those inputs is automatically a cache miss. CachingProvider (internal/llm/caching.go) wraps any Provider transparently — callers (repo prompt, merge, summary) are unaware caching exists. --no-cache skips the cache entirely; --clear-cache wipes it before running. Cache errors (open/get/set) are always non-fatal — a broken cache degrades to live calls, never breaks a run.",
       "category": "infra",
-      "milestone": "v1.0",
-      "implemented": false,
+      "milestone": "post-v0.1",
+      "implemented": true,
       "test_type": "unit",
-      "tested": false,
-      "test_notes": "",
-      "added_in_session": "2026-05-28"
+      "tested": true,
+      "test_notes": "internal/cache/cache_test.go: 7 tests — miss, set+get, overwrite, clear, two CacheKey collision/uniqueness tests, cross-process persistence (close+reopen same file). Full suite passes (9 packages, go vet clean). Live verification beyond unit tests: cache hit on a second real run returns byte-identical report content (diffed two reports, empty diff); --no-cache makes zero DB writes (row count unchanged after a --no-cache run); --clear-cache wipes the DB then repopulates on the same invocation. Smoke: 40-repo tree run time dropped from ~4 min (cold) to ~8 s (100% cache hit) on re-run.",
+      "added_in_session": "2026-06-16"
     },
     {
       "id": "feat-020",
