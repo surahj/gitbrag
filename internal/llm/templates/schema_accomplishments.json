@@ -4,7 +4,7 @@
   "properties": {
     "accomplishments": {
       "type": "array",
-      "description": "Distinct accomplishment themes grouped from the supplied commits. Aim for one per coherent project or workstream, not one per commit.",
+      "description": "Distinct accomplishment themes for this repository. Size the list to the evidence: one commit → one theme, eighty commits → many themes. Do not pad.",
       "items": {
         "type": "object",
         "additionalProperties": false,
@@ -15,16 +15,16 @@
           },
           "narrative": {
             "type": "string",
-            "description": "2-4 paragraphs describing the work: what existed before, what was built or changed, how it was approached, and what shipped. Use specifics drawn from the commit messages and file paths. Detailed enough that the engineer reading this in a year remembers what they actually did."
+            "description": "Plain past-tense prose. Walk through what existed before, what was built or changed, and how. Length scales with commit volume per the prompt. NEVER include markdown headers (no '### Key Work:', no '## Impact'); the renderer adds those."
           },
           "key_work": {
             "type": "array",
-            "description": "5-10 bullet-style entries naming distinct pieces of work inside this theme. Each entry SHOULD end with a parenthesized short commit SHA from the prompt when one cleanly maps. Example: 'Built the commission calculator handling void bets (ab15b38a)'.",
+            "description": "Distinct sub-tasks. Each entry SHOULD end with a parenthesized short commit SHA from the prompt. If every bullet would cite the same single SHA, return just one bullet — do not pad with rephrasings.",
             "items": { "type": "string" }
           },
           "impact": {
             "type": "string",
-            "description": "Concrete outcome statement: numbers, time saved, problems solved. Use only metrics grounded in the commit messages or stats — do NOT invent numbers, customers, or business outcomes."
+            "description": "Concrete outcome statement, grounded in the supplied commit messages or PR bodies. Return an empty string if no measurable outcome is supported by the evidence. Never invent percentages, dollar figures, latency numbers, or engagement metrics."
           },
           "file_areas": {
             "type": "array",
@@ -33,19 +33,24 @@
           },
           "resume_bullet": {
             "type": "string",
-            "description": "A single tight 1-2 sentence STAR-format bullet (Situation/Task/Action/Result) suitable for direct paste into a resume or LinkedIn. Concrete; no fluff."
+            "description": "One tight 1-2 sentence line. Same anti-fabrication rules: do not invent numbers, customers, or business outcomes that are not in the evidence."
           },
           "evidence_refs": {
             "type": "array",
-            "description": "Short commit SHAs from the prompt that exemplify this theme. 2-5 refs typical.",
+            "description": "1-5 short commit SHAs from the prompt that exemplify this theme. Use only SHAs that appear in the Sample commits section.",
             "items": { "type": "string" }
           },
           "confidence": {
             "type": "number",
-            "description": "Self-rated confidence (0-1) that this bullet is well-supported by the supplied evidence."
+            "description": "0.0-1.0. 0.9+ only with multiple SHAs and PR bodies or detailed commit messages. 0.6-0.8 for themes grounded in commit messages alone. Below 0.5 if stretching."
+          },
+          "significance": {
+            "type": "string",
+            "enum": ["headline", "notable", "routine"],
+            "description": "How interview/CV-worthy this theme is. headline: a substantial problem solved or capability shipped — the kind of work you'd open with in an interview (a new service/API/subsystem, a non-trivial migration, a hard bug with real blast radius, a security/compliance build). notable: real engineering worth a CV line but not a lead story (a meaningful feature, a focused refactor, a useful integration). routine: scaffolding, boilerplate, config/proto tweaks, dependency bumps, one-line fixes, and plumbing repeated verbatim across repos (e.g. the same 'send deposit/withdrawal to reporting service' wiring in six provider repos is routine in each). When the same trivial pattern recurs across repos, it is routine everywhere — do not promote it just because it appears often. Significance is INDEPENDENT of commit count: a single commit can be headline; fifty trivial commits are still routine."
           }
         },
-        "required": ["title", "narrative", "key_work", "impact", "file_areas", "resume_bullet", "evidence_refs", "confidence"]
+        "required": ["title", "narrative", "key_work", "impact", "file_areas", "resume_bullet", "evidence_refs", "confidence", "significance"]
       }
     }
   },

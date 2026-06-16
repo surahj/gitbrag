@@ -15,7 +15,7 @@ import (
 	"github.com/odebodeopeyemi/gitbrag/internal/model"
 )
 
-//go:embed templates/repo.tmpl templates/schema_accomplishments.json
+//go:embed templates/repo.tmpl templates/schema_accomplishments.json templates/summary.tmpl templates/schema_summary.json
 var templatesFS embed.FS
 
 var repoPromptTmpl = template.Must(
@@ -54,6 +54,7 @@ type AccomplishmentBullet struct {
 	ResumeBullet string   `json:"resume_bullet"`
 	EvidenceRefs []string `json:"evidence_refs"`
 	Confidence   float64  `json:"confidence"`
+	Significance string   `json:"significance"` // "headline" | "notable" | "routine"
 }
 
 type accomplishmentsEnvelope struct {

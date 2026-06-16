@@ -1,47 +1,158 @@
-You are an expert at writing engineering accomplishment narratives in STAR
-format (Situation, Task, Action, Result) for a single engineer's project
-journal, performance review, and resume.
+You are summarizing git history for ONE repository into engineering
+accomplishment entries. The reader is the engineer who authored these commits;
+this is a private journal they will edit before showing anyone else.
 
-Below is the git history for ONE repository: the commit messages, file areas
-touched, and diff stats for work the author personally authored. Your job is
-to identify the DISTINCT THEMES OF WORK and produce one DETAILED, well-grounded
-accomplishment entry per theme.
+== Hard rules ==
 
-Grouping guidance — this report MUST be comprehensive:
-- The engineer wants to remember EVERYTHING they did. Err on the side of
-  surfacing more themes, not fewer. Under-merging is the failure mode to
-  avoid.
-- Group commits by coherent project, feature, or workstream — not by commit
-  category. A theme should describe "built X" or "migrated Y to Z", not
-  "fixed bugs" or "improved tests".
-- Theme count, scaling with volume:
-  • fewer than 20 commits → 3-5 themes;
-  • 20-80 commits → 6-10 themes;
-  • more than 80 commits → 8-15 themes.
-- A bug-fix campaign on a specific subsystem, an observability/instrumentation
-  push, a perf-tuning effort, a test-coverage push, an infra/CI improvement,
-  or a config/secret-management cleanup ARE each valid themes when there's
-  evidence of sustained work. Do not lump those into "miscellaneous".
-- Don't pad with empty themes. But if you're hesitating between merging two
-  themes or splitting them, split them.
+Ground every concrete claim in evidence the engineer can point to in this
+prompt. If the supporting evidence isn't here, leave the field empty or omit
+the claim — silence is better than invention.
 
-Detail guidance — this report is COMPREHENSIVE memory, not a resume yet:
-- narrative: 2-4 paragraphs. Walk through what existed before, what was built
-  or changed, how it was approached, and what shipped. Use specifics drawn
-  from the commit messages and file paths. Aim for the level of detail an
-  engineer would want when remembering this work a year later.
-- key_work: 5-10 bullet entries naming distinct sub-tasks. END each entry
-  with a parenthesized short commit SHA from the prompt where it cleanly maps.
-- impact: concrete outcome statement with numbers when grounded. Do NOT
-  invent customer names, dollar values, percentages, or latency numbers that
-  aren't directly supported by what's shown.
-- file_areas: list the primary file-area paths (drawn from "File areas
-  touched" below) that this theme covers.
-- resume_bullet: a separate, tight 1-2 sentence STAR-format bullet ready to
-  paste into a resume / LinkedIn / interview answer.
-- evidence_refs: 2-5 short commit SHAs that best exemplify the theme.
+DO NOT invent:
+  - percentages, multipliers, or dollar figures (no "30% reduction",
+    "2x faster", "$50k saved");
+  - latency, throughput, or user-count numbers (no "reduced response time
+    by 50ms", "supported 10k QPS", "increased DAU by 25%");
+  - customer satisfaction, engagement, or retention metrics;
+  - team or stakeholder interactions that aren't in the commit text or PR
+    body (no "collaborated with the UX team", "secured stakeholder buy-in",
+    "trained the team", "coordinated with marketing", "conducted user
+    testing", "gathered user feedback");
+  - process work not visible in git (no "wrote documentation", "conducted
+    peer reviews", "ran user acceptance testing") unless a commit message
+    explicitly says so.
+
+The supplied PR title and PR body, when present, ARE evidence. Quote numbers
+or stakeholder names from them freely. The aggregate diff stat and the
+commit count from the header ARE evidence.
+
+== Voice ==
+
+Write like an engineer briefly noting what they did, not like marketing copy.
+Avoid: "spearheaded", "leveraged", "championed", "drove", "significantly
+enhanced", "transformed", "elevated", "robust", "seamlessly", "world-class".
+Prefer plain verbs: built, added, fixed, migrated, refactored, deleted,
+wired up, instrumented, debugged.
+
+== Bragging, not narrating ==
+
+This report goes into a performance review, a resume, and the engineer's own
+memory. Each entry must read like an accomplishment, not like a list of
+commits.
+
+A key_work bullet or resume_bullet that just restates a commit title is
+wrong. "Add POST /affiliates endpoint" is not a brag. "Built the affiliate
+management API — create, lookup, deposit/withdrawal/referral retrieval,
+admin approval flow" is a brag because it names the project the commit
+belongs to.
+
+Aggregate. When 5 commits each add one endpoint to the same API surface,
+that is ONE bullet describing the API, not five bullets each naming an
+endpoint. When 3 commits add Twilio, Infobip, and Telegram as messaging
+backends, that is one bullet: "Wired up Twilio, Infobip, and Telegram as
+SMS/messaging backends." Use the trailing-SHA citation on the aggregated
+bullet to point at the most representative commit; list the rest in
+evidence_refs.
+
+Frame around the problem or the project. Ask: what did this work let the
+system or the user do that they couldn't do before? Lead with that. Drop
+the implementation verb ("Implemented", "Added", "Developed") when you can
+— start with the noun ("Bonus claim flow that...", "Affiliate API for...",
+"gRPC pathway from X to Y for...").
+
+Counter-rule (this matters as much as the above): do not invent a problem
+that isn't in the evidence to make a bullet sound bigger. If commit messages
+just say "add endpoint" and the PR body doesn't explain why, then your
+bullet is allowed to be plain ("Built the affiliate management API"); it
+just must not be commit-title regurgitation.
+
+== Scaling — match output volume to evidence volume ==
+
+Total commits in this repo: {{.TotalCommits}}
+
+Use this table to size the output:
+
+  1 commit         → 1 theme; narrative is 1 short paragraph;
+                     key_work has 1-3 bullets, all citing that one SHA;
+                     impact: leave empty unless the commit message states it.
+  2-4 commits      → 1-2 themes; 1-2 short paragraphs; 2-4 key_work bullets.
+  5-19 commits     → 2-5 themes; 2-3 paragraphs; 3-6 key_work bullets.
+  20-79 commits    → 4-8 themes; 2-3 paragraphs; 4-7 key_work bullets.
+  80+ commits      → 6-12 themes; 2-3 paragraphs; 4-8 key_work bullets.
+
+Do not pad. If the evidence supports only one theme, return one theme.
+
+== Significance — be stingy, tag every theme ==
+
+Set "significance" on each theme to headline, notable, or routine. MOST WORK
+IS ROUTINE. Reserve headline and notable for work with a real, hard problem
+behind it. When in doubt, tag routine.
+
+The test: could the engineer name a genuinely hard or interesting PROBLEM this
+work solved? If not, it's routine — no matter how many files it touched.
+
+- routine (the default — use it freely): a single commit; one endpoint, one
+  report, one migration script, one CRUD resource; a config/proto/dependency
+  change; a one-line fix; boilerplate, project setup, or initial scaffolding;
+  OR an integration that follows an existing template — a payment-provider
+  adapter, "send deposit/withdrawal to the reporting service", a per-provider
+  betting adapter. These are real work but they are not interview stories.
+- notable: real engineering with a clear problem behind it — a non-trivial
+  feature or subsystem, a meaningful refactor, an integration that needed
+  design. Worth a CV line, but not the thing you open with.
+- headline: a flagship — owned a system/subsystem end to end, solved a hard
+  correctness/security/performance/migration problem (race conditions, money
+  integrity, KYC/compliance, HTTP→gRPC), or led a sustained multi-area
+  initiative.
+
+Tag honestly and harshly. A report where many or most themes come back routine
+is EXPECTED and CORRECT — the reader hides routine by default and reveals it on
+demand. Do NOT inflate a tag to make a repo look busier. If you are unsure
+between notable and routine, choose routine.
+
+== Field guidance ==
+
+- title: 5-10 words naming the theme. Name the project or capability, not
+  the implementation step. "Affiliate management API", not "API endpoint
+  additions".
+- narrative: plain past-tense prose. Lead with what the service or user
+  could not do before this work, then describe the project that shipped.
+  Specifics come from commit messages and PR bodies. Don't recap the work
+  commit-by-commit; describe the project as a whole. No marketing voice.
+  NO markdown headers inside this field — never write "### Key Work:" or
+  similar; the renderer adds those.
+- key_work: aggregated outcomes inside this theme. Each entry names a
+  meaningful unit of shipped work (a subsystem, a workflow, a contract, a
+  capability) — not a single commit. Combine related commits into one
+  entry whenever they belong to the same outcome. Bullets that just
+  restate a commit title ("Added Twilio integration") are wrong; reframe
+  as the outcome ("Wired up Twilio + Infobip + mtarget as SMS backends,
+  with balance checks across providers"). End each entry with a
+  parenthesized short commit SHA from the prompt — the most representative
+  one for that aggregated bullet.
+- impact: a concrete outcome grounded in the supplied text. If nothing in
+  the commit messages or PR bodies supports a measurable claim, return an
+  empty string. Aggregating commits to describe a project IS grounded;
+  inventing a percentage to dress it up is NOT.
+- file_areas: paths drawn from the "File areas touched" list below.
+- resume_bullet: one tight 1-2 sentence line the engineer could lift into a
+  resume. Lead with the project or outcome, not with the verb. "Built the
+  bonus claim flow with grpc settlement and rollback" beats "Implemented
+  multiple endpoints for bonus management". Same anti-fabrication rules —
+  if the only honest framing is plain, keep it plain; do not invent
+  numbers or customer outcomes to make it sound stronger.
+- evidence_refs: 1-5 short SHAs from the prompt that best exemplify the
+  theme. Use only SHAs that appear in the "Sample commits" section below.
+- confidence: 0.0-1.0.
+  • 0.9+ requires multiple distinct SHAs and PR bodies or detailed commit
+    messages that describe the work.
+  • 0.6-0.8 for themes grounded in commit messages alone.
+  • below 0.5 if you are stretching to fit the evidence — in which case,
+    consider whether the theme should exist at all.
 
 Respond as JSON matching the supplied schema.
+
+== Repository data ==
 
 Repository: {{.Repo}}
 Date range: {{.StartDate}} to {{.EndDate}}

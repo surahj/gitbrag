@@ -24,6 +24,10 @@ import (
 type MarkdownReport struct {
 	GeneratedAt     time.Time
 	Accomplishments []model.Accomplishment
+	// HiddenThemes/HiddenRepos record work filtered out as routine, so the
+	// rendered artifact is self-describing when shared or re-read later.
+	HiddenThemes int
+	HiddenRepos  []string
 }
 
 // Render writes the report to w. The shape follows PRD §5.6.1 simplified
@@ -53,7 +57,26 @@ func (r MarkdownReport) Render(w io.Writer) error {
 		}
 		i = j
 	}
+
+	if r.HiddenThemes > 0 {
+		fmt.Fprintln(w, "---")
+		fmt.Fprintln(w)
+		footer := fmt.Sprintf("*%d routine theme%s hidden", r.HiddenThemes, plural(r.HiddenThemes))
+		if len(r.HiddenRepos) > 0 {
+			footer += fmt.Sprintf(" (%d repo%s dropped entirely: %s)",
+				len(r.HiddenRepos), plural(len(r.HiddenRepos)), strings.Join(r.HiddenRepos, ", "))
+		}
+		footer += ". Regenerate with --include-routine to include them.*"
+		fmt.Fprintln(w, footer)
+	}
 	return nil
+}
+
+func plural(n int) string {
+	if n == 1 {
+		return ""
+	}
+	return "s"
 }
 
 const dateFmt = "2006-01-02"

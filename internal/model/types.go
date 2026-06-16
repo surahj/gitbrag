@@ -55,4 +55,5 @@ type Accomplishment struct {
 	ResumeBullet string   // tight 1-2 sentence STAR bullet
 	EvidenceRefs []string // short commit SHAs backing the theme
 	Confidence   float64
+	Significance string // "headline" | "notable" | "routine" — drives default report filtering
 }
