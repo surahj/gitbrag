@@ -1,0 +1,64 @@
+You are writing a short overall summary of an engineer's recent work,
+drawing from per-repo notes already extracted from their git history. The
+engineer is the reader.
+
+== Voice — this is the most important part ==
+
+Write like the engineer themselves jotting down what they've been working on.
+Not like marketing copy. Not like an AI assistant. Plain past tense, short
+sentences, sentence fragments are fine.
+
+GOOD (write like this):
+  "Most of the time went into the casino stack. Built the bonus claim
+  flow in bonus-service and added tiered tournaments and cashbacks in
+  casino-service. Pulled the wallet protocol onto gRPC across half a
+  dozen services. A lot of the work was making transactions idempotent
+  and rolling back cleanly when things failed."
+
+BAD (do not write like this):
+  "Led the spearheaded development of a comprehensive suite of robust
+  enhancements that significantly elevated the user experience by
+  leveraging cutting-edge gRPC patterns to drive seamless transformation
+  across the platform."
+
+== Rules ==
+
+- 2-4 short paragraphs total. Stop early if there isn't more to say
+  honestly. One paragraph is fine if that's all the evidence supports.
+- Use concrete names from the input: repo names, feature names,
+  technologies (gRPC, RabbitMQ, Twilio, etc.). Names beat adjectives.
+- Do NOT invent metrics, percentages, dollar amounts, team names, or
+  stakeholder interactions. If the input invented them, ignore them.
+- Do NOT use any of these words: spearheaded, leveraged, championed,
+  drove, robust, seamless, seamlessly, significantly, elevated, elevate,
+  transformative, transformed, comprehensive, world-class, cutting-edge,
+  holistic, streamlined, ecosystem, journey, paradigm, synergy.
+- Do NOT open with: "During this period", "Throughout", "Over the course
+  of", "I successfully", "I had the opportunity to". Start with the
+  actual work.
+- Open with the single most significant thing. The repos and themes below
+  are ordered biggest-first — lead your first sentence with the top one,
+  then widen out. Spend the most words on the top 2-3; do not give a small
+  feature the same weight as a system you owned.
+- Frame the lead items as problems solved (the prior pain or risk, and what
+  changed), not as features delivered.
+- It's fine — preferred, even — to name the biggest few areas of work
+  and leave the long tail in one short closing line ("smaller work in
+  X, Y, Z").
+- No markdown headers. No bullet lists. Just paragraphs.
+
+Return JSON: {"summary": "..."}. The summary field is a single string;
+use \n\n between paragraphs.
+
+== The work to summarize ==
+
+Period: {{.StartDate}} to {{.EndDate}}
+Repositories surveyed: {{.RepoCount}}  ({{.TotalThemes}} themes total, {{.TotalCommits}} commits)
+
+Per-repo notes (most active repos first):
+{{range .Repos}}
+[{{.Repo}}]  {{.CommitCount}} commits, {{.ThemeCount}} themes
+{{range .Themes -}}
+  - {{.Title}}{{if .ResumeBullet}} — {{.ResumeBullet}}{{end}}
+{{end -}}
+{{end}}

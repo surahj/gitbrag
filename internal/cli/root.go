@@ -9,6 +9,8 @@ import (
 	"io"
 	"os"
 	"os/signal"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/odebodeopeyemi/gitbrag/internal/discovery"
@@ -38,6 +40,8 @@ type Options struct {
 	ScanDepth         int    // max depth when expanding a folder path into nested repos; 0 = default 3
 	ScanExclude       []string // additional dir names to skip when scanning folders
 	Output            string // output file path; empty = auto-name gitbrag-report-{timestamp}.md
+	MinSignificance   string // floor tier to include: headline|notable|routine (default notable)
+	IncludeRoutine    bool   // sugar: include routine themes too (sets effective floor to routine)
 	DryRun  bool     // build prompts and print them; never call the LLM (PRD §5.5.4 preview)
 	Verbose bool
 }
@@ -84,6 +88,8 @@ v0.1 MVP: pass one or more repo paths. See gitbrag-PRD.md for the full design.`,
 	f.IntVar(&opts.ScanDepth, "scan-depth", 0, "max directory depth when a path is a folder of repos (default 3)")
 	f.StringSliceVar(&opts.ScanExclude, "scan-exclude", nil, "additional directory names to skip when scanning folders; repeatable")
 	f.StringVarP(&opts.Output, "output", "o", "", "output file path (default: gitbrag-report-{timestamp}.md)")
+	f.StringVar(&opts.MinSignificance, "min-significance", "notable", "lowest tier to include: headline | notable | routine")
+	f.BoolVar(&opts.IncludeRoutine, "include-routine", false, "include routine themes (scaffolding, one-line fixes, repeated plumbing); same as --min-significance routine")
 	f.BoolVar(&opts.DryRun, "dry-run", false, "build LLM prompts and print them to stdout; never call the LLM")
 	f.BoolVarP(&opts.Verbose, "verbose", "v", false, "verbose logging")
 
@@ -113,6 +119,15 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 	out := cmd.OutOrStdout()
 	ctx := cmd.Context()
 
+	// Auto-load .env from the current working directory so users don't need
+	// to remember `set -a; source .env; set +a` before every run. Shell-set
+	// env vars always win over file values.
+	if n, err := loadDotEnvFile(".env"); err != nil {
+		return err
+	} else if n > 0 && opts.Verbose {
+		fmt.Fprintf(out, "loaded %d var(s) from .env\n", n)
+	}
+
 	since, err := parseDate("--since", opts.Since)
 	if err != nil {
 		return err
@@ -120,6 +135,20 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 	until, err := parseDate("--until", opts.Until)
 	if err != nil {
 		return err
+	}
+
+	// Resolve the significance floor for the report. The default hides
+	// routine work (scaffolding, one-line fixes, repeated plumbing); the
+	// engineer reveals it with --include-routine or --min-significance.
+	floor := opts.MinSignificance
+	if floor == "" {
+		floor = llm.SigNotable
+	}
+	if !llm.ValidSignificanceFloor(floor) {
+		return fmt.Errorf("--min-significance: expected one of headline, notable, routine, got %q", floor)
+	}
+	if opts.IncludeRoutine {
+		floor = llm.SigRoutine
 	}
 
 	repos, err := discovery.FromPaths(opts.Paths, discovery.Options{
@@ -146,6 +175,8 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 	}
 
 	var accs []model.Accomplishment
+	var hiddenThemes int
+	var hiddenRepos []string
 	for _, r := range repos {
 		email, err := identity.ForRepo(r)
 		if err != nil {
@@ -217,8 +248,19 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 		if err != nil {
 			return fmt.Errorf("decode response for %s: %w", r, err)
 		}
+		bullets = llm.Sanitize(bullets, contribs)
 		if len(bullets) == 0 {
 			fmt.Fprintf(out, "    (LLM returned no themes for %s)\n", r)
+			continue
+		}
+		kept, hidden := llm.FilterBySignificance(bullets, floor)
+		hiddenThemes += hidden
+		if len(kept) == 0 {
+			// Every theme in this repo was below the floor — the repo drops
+			// out of the report entirely (e.g. a payment-provider repo of
+			// pure reporting plumbing). Track it so the notice can name it.
+			hiddenRepos = append(hiddenRepos, filepath.Base(r))
+			fmt.Fprintf(out, "    %d theme%s — all routine, hidden\n", hidden, plural(hidden))
 			continue
 		}
 		cluster := model.Cluster{
@@ -228,7 +270,7 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 			EndDate:       lastDate(contribs),
 			Contributions: contribs,
 		}
-		for _, b := range bullets {
+		for _, b := range kept {
 			accs = append(accs, model.Accomplishment{
 				Cluster:      cluster,
 				Title:        b.Title,
@@ -239,22 +281,33 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 				ResumeBullet: b.ResumeBullet,
 				EvidenceRefs: b.EvidenceRefs,
 				Confidence:   b.Confidence,
+				Significance: b.Significance,
 			})
 		}
-		fmt.Fprintf(out, "    %d theme%s extracted\n", len(bullets), plural(len(bullets)))
+		if hidden > 0 {
+			fmt.Fprintf(out, "    %d theme%s kept, %d hidden as routine\n", len(kept), plural(len(kept)), hidden)
+		} else {
+			fmt.Fprintf(out, "    %d theme%s extracted\n", len(kept), plural(len(kept)))
+		}
 	}
 
 	if opts.DryRun {
 		return nil
 	}
 	if len(accs) == 0 {
-		fmt.Fprintln(out, "No accomplishments generated (no matching commits in any repo).")
+		if hiddenThemes > 0 {
+			fmt.Fprintf(out, "All %d theme%s were routine and hidden. Re-run with --include-routine to see them.\n",
+				hiddenThemes, plural(hiddenThemes))
+		} else {
+			fmt.Fprintln(out, "No accomplishments generated (no matching commits in any repo).")
+		}
 		return nil
 	}
 
+	timestamp := time.Now()
 	reportPath := opts.Output
 	if reportPath == "" {
-		reportPath = fmt.Sprintf("gitbrag-report-%s.md", time.Now().Format("20060102-150405"))
+		reportPath = fmt.Sprintf("gitbrag-report-%s.md", timestamp.Format("20060102-150405"))
 	}
 	f, err := os.Create(reportPath)
 	if err != nil {
@@ -263,14 +316,75 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 	defer f.Close()
 
 	report := output.MarkdownReport{
-		GeneratedAt:     time.Now(),
+		GeneratedAt:     timestamp,
 		Accomplishments: accs,
+		HiddenThemes:    hiddenThemes,
+		HiddenRepos:     hiddenRepos,
 	}
 	if err := report.Render(f); err != nil {
 		return fmt.Errorf("render report: %w", err)
 	}
 	fmt.Fprintf(out, "\nWrote %s (%d accomplishment%s)\n", reportPath, len(accs), plural(len(accs)))
+
+	if hiddenThemes > 0 {
+		notice := fmt.Sprintf("Hidden as routine: %d theme%s", hiddenThemes, plural(hiddenThemes))
+		if len(hiddenRepos) > 0 {
+			notice += fmt.Sprintf(" (%d repo%s dropped entirely: %s)",
+				len(hiddenRepos), plural(len(hiddenRepos)), strings.Join(hiddenRepos, ", "))
+		}
+		notice += ". Re-run with --include-routine to include them."
+		fmt.Fprintln(out, notice)
+	}
+
+	// Write a companion plain-voice summary file. A failure here shouldn't
+	// fail the run — the per-repo report is the primary artifact.
+	summaryPath := deriveSummaryPath(reportPath, timestamp)
+	if err := writeSummary(ctx, provider, accs, summaryPath, timestamp); err != nil {
+		fmt.Fprintf(out, "  (summary skipped: %v)\n", err)
+	} else {
+		fmt.Fprintf(out, "Wrote %s\n", summaryPath)
+	}
 	return nil
+}
+
+// deriveSummaryPath returns the path for the companion summary file. If the
+// report was auto-named we mirror the timestamp; if the user passed -o we
+// place the summary alongside it (foo.md → foo-summary.md).
+func deriveSummaryPath(reportPath string, timestamp time.Time) string {
+	dir, base := filepath.Split(reportPath)
+	if strings.HasPrefix(base, "gitbrag-report-") {
+		return filepath.Join(dir, fmt.Sprintf("gitbrag-summary-%s.md", timestamp.Format("20060102-150405")))
+	}
+	ext := filepath.Ext(base)
+	stem := strings.TrimSuffix(base, ext)
+	if ext == "" {
+		ext = ".md"
+	}
+	return filepath.Join(dir, stem+"-summary"+ext)
+}
+
+func writeSummary(ctx context.Context, provider llm.Provider, accs []model.Accomplishment, path string, timestamp time.Time) error {
+	prompt, err := llm.BuildSummaryPrompt(accs)
+	if err != nil {
+		return err
+	}
+	resp, err := provider.Complete(ctx, llm.CompletionRequest{
+		Prompt:     prompt,
+		JSONSchema: llm.SummarySchema(),
+	})
+	if err != nil {
+		return err
+	}
+	text, err := llm.DecodeSummary(resp.Text)
+	if err != nil {
+		return err
+	}
+	if text == "" {
+		return fmt.Errorf("LLM returned an empty summary")
+	}
+
+	body := fmt.Sprintf("# Summary\n*Generated %s*\n\n%s\n", timestamp.Format(dateLayout), text)
+	return os.WriteFile(path, []byte(body), 0o644)
 }
 
 func firstDate(cs []model.Contribution) time.Time {

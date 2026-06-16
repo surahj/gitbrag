@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "summary": {
+      "type": "string",
+      "description": "A plain-voice 2-4 paragraph summary of the engineer's recent work, written as the engineer would jot it down themselves. Paragraphs separated by \\n\\n. No markdown headers or bullets."
+    }
+  },
+  "required": ["summary"]
+}
