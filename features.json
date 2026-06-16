@@ -279,6 +279,30 @@
       "tested": false,
       "test_notes": "",
       "added_in_session": "2026-05-28"
+    },
+    {
+      "id": "feat-024",
+      "name": "Anti-hallucination prompt floor + output sanitize",
+      "description": "Rewrote internal/llm/templates/repo.tmpl and schema_accomplishments.json to ban fabricated metrics (percentages, dollar values, latency numbers), phantom team/stakeholder interactions, and process work not visible in git. Added explicit output-volume scaling table (1 commit → 1 short theme; 80+ commits → 6-12 themes). Voice spec bans LLM-stilted vocabulary. Impact field now allowed to be empty. Added internal/llm/postprocess.go (Sanitize): validates EvidenceRefs and trailing-SHA key_work citations against the real commit set, drops fabricated SHAs, collapses key_work bullets that all cite the same single SHA into one (fixes the single-commit-repo padding seen on ezipay/aviatrix/fixtures), strips leading markdown headers from narrative (fixes the evolution-service '### Key Work:' duplication). Driven by analysis of gitbrag-report-20260601-104303.md (39-microservice run) which showed pervasive hallucinated metrics and padding.",
+      "category": "llm",
+      "milestone": "post-v0.1",
+      "implemented": true,
+      "test_type": "unit",
+      "tested": true,
+      "test_notes": "7 new tests in internal/llm/postprocess_test.go covering: drops fabricated evidence SHAs, strips fake trailing-SHA citations while keeping text, collapses all-same-SHA bullets (e6dd9009 ezipay pattern), keeps multi-SHA bullets intact, strips leading markdown headers, leaves mid-body headers alone, empty input safe. Wired in cli/root.go between DecodeAccomplishments and the accumulator. Full suite 89 tests pass, go vet clean. Live OpenAI smoke against this repo's 18 commits produced 4 themes with varied confidence (0.90/0.90/0.80/0.70), short single-commit narratives, no fabricated metrics, no '### Key Work' duplication.",
+      "added_in_session": "2026-06-02"
+    },
+    {
+      "id": "feat-025",
+      "name": "Overall summary file (plain-voice)",
+      "description": "Companion gitbrag-summary-{timestamp}.md file written alongside the per-repo report. A second LLM call takes the structured Accomplishments from the per-repo run and produces 2-4 short paragraphs in a plain-spoken engineer voice. Prompt includes good/bad voice examples, banned-vocabulary list, anti-fabrication rules, and instruction to start with the actual work (not 'During this period...'). The summary is 'voice + compression', not re-derivation — input is repo name + commit count + theme titles + resume bullets. Summary failure is non-fatal: the per-repo report is the primary artifact.",
+      "category": "ui",
+      "milestone": "post-v0.1",
+      "implemented": true,
+      "test_type": "unit",
+      "tested": true,
+      "test_notes": "internal/llm/summary.go (BuildSummaryPrompt, DecodeSummary, SummarySchema). templates/summary.tmpl + templates/schema_summary.json. 6 new tests covering: repos ordered by commit count, aggregate stats correct when same repo contributes multiple themes, empty input errors, schema is valid JSON, decode round-trip, decode rejects bad JSON. CLI writes companion file via deriveSummaryPath (auto-named → mirror timestamp; -o foo.md → foo-summary.md). Live OpenAI smoke against this repo produced a 4-paragraph summary naming concrete features (--enrich-from-github, MVP, version 0.1) without using any banned vocabulary; ends with 'Smaller work involved various refinements and fixes' per the long-tail-handling instruction.",
+      "added_in_session": "2026-06-02"
     }
   ]
 }
