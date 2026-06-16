@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/odebodeopeyemi/gitbrag/internal/cache"
 	"github.com/odebodeopeyemi/gitbrag/internal/clustering"
 	"github.com/odebodeopeyemi/gitbrag/internal/discovery"
 	"github.com/odebodeopeyemi/gitbrag/internal/extraction"
@@ -44,6 +45,8 @@ type Options struct {
 	MinSignificance   string // floor tier to include: headline|notable|routine (default notable)
 	IncludeRoutine    bool   // sugar: include routine themes too (sets effective floor to routine)
 	NoCluster         bool   // skip cross-repo clustering pass
+	NoCache           bool   // skip the prompt-response cache for this run
+	ClearCache        bool   // wipe the cache before running
 	DryRun  bool     // build prompts and print them; never call the LLM (PRD §5.5.4 preview)
 	Verbose bool
 }
@@ -93,6 +96,8 @@ v0.1 MVP: pass one or more repo paths. See gitbrag-PRD.md for the full design.`,
 	f.StringVar(&opts.MinSignificance, "min-significance", "notable", "lowest tier to include: headline | notable | routine")
 	f.BoolVar(&opts.IncludeRoutine, "include-routine", false, "include routine themes (scaffolding, one-line fixes, repeated plumbing); same as --min-significance routine")
 	f.BoolVar(&opts.NoCluster, "no-cluster", false, "skip cross-repo clustering pass (keep one section per repo)")
+	f.BoolVar(&opts.NoCache, "no-cache", false, "skip the prompt-response cache; always call the LLM")
+	f.BoolVar(&opts.ClearCache, "clear-cache", false, "wipe the prompt-response cache before running")
 	f.BoolVar(&opts.DryRun, "dry-run", false, "build LLM prompts and print them to stdout; never call the LLM")
 	f.BoolVarP(&opts.Verbose, "verbose", "v", false, "verbose logging")
 
@@ -171,6 +176,23 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 		})
 		if err != nil {
 			return err
+		}
+		// Wrap with the prompt-response cache unless the user opted out.
+		if !opts.NoCache {
+			if c, err := cache.Open(cache.DefaultPath()); err != nil {
+				if opts.Verbose {
+					fmt.Fprintf(out, "  (cache unavailable: %v)\n", err)
+				}
+			} else {
+				if opts.ClearCache {
+					if cerr := c.Clear(); cerr != nil && opts.Verbose {
+						fmt.Fprintf(out, "  (cache clear failed: %v)\n", cerr)
+					}
+				}
+				// c is closed when the command returns via the deferred close below.
+				defer c.Close()
+				provider = llm.NewCachingProvider(provider, c)
+			}
 		}
 		fmt.Fprintf(out, "gitbrag %s — analyzing %d repo(s) with %s/%s\n", Version, len(repos), provider.Name(), provider.Model())
 	} else {
