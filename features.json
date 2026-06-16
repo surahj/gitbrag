@@ -1,6 +1,6 @@
 {
   "project": "gitbrag",
-  "last_updated": "2026-06-01",
+  "last_updated": "2026-06-16",
   "post_v0_1_notes": "v0.1 MVP closed. Post-MVP refinements: feat-023 (detailed multi-bullet report), feat-013 (GitHub PR enrichment, pulled forward from v0.2), feat-011 (smart-path discovery — folded the scan subcommand into the main path arg).",
   "notes": "Features derived from gitbrag-PRD.md. v0.1 MVP items are flagged with milestone=v0.1; later items track the roadmap (PRD §10).",
   "features": [
@@ -199,14 +199,14 @@
     {
       "id": "feat-016",
       "name": "Cross-repo clustering",
-      "description": "Apply all 4 signals (ticket refs, branch correlation, cross-mention, temporal correlation) to group contributions into projects spanning multiple repos.",
+      "description": "Groups accomplishments from different repos whose titles describe the same engineering pattern using Jaccard similarity on significant title words (stop-word normalized, union-find connected components). After the per-repo LLM pass, a second LLM call re-synthesizes each multi-repo group into a single unified narrative, resume bullet, and title. Mechanical fields (key_work, file_areas, evidence_refs, confidence, significance) are merged without LLM. --no-cluster skips the pass. Smoke run (40 repos): 7 cross-repo groups merged — free spin queue rollout, affiliate management, gRPC game layer, payment-provider transaction reporting.",
       "category": "data",
-      "milestone": "v0.3",
-      "implemented": false,
+      "milestone": "post-v0.1",
+      "implemented": true,
       "test_type": "unit",
-      "tested": false,
-      "test_notes": "",
-      "added_in_session": "2026-05-28"
+      "tested": true,
+      "test_notes": "internal/clustering/cluster.go: GroupAccomplishments (Jaccard+union-find), BuildMergedCluster, MergeKeyWork, MergeFileAreas, MergeEvidenceRefs, AverageConfidence, MaxSignificance. internal/llm/merge.go: BuildMergePrompt, DecodeMerge, MergeSchema (merge.tmpl + schema_merge.json embedded). 8 clustering tests: identical titles across 3 repos merge, similar titles (gRPC) merge, same-repo same-title does NOT merge, generic-word false positive blocked (Account vs Affiliate Management API), free spin pattern across providers merges, empty/single inputs safe, MaxSignificance, AverageConfidence, MergeKeyWork dedup. 5 merge tests: prompt contains all repo names and key-work bullets, empty group errors, decode round-trip, decode rejects bad JSON. Full suite passes (8 packages, go vet clean). Live smoke: 40-repo tree → 7 cross-repo groups found and re-synthesized.",
+      "added_in_session": "2026-06-16"
     },
     {
       "id": "feat-017",
