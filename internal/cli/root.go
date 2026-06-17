@@ -26,6 +26,12 @@ import (
 
 const dateLayout = "2006-01-02"
 
+// renderer is satisfied by output.MarkdownReport, output.JSONReport, and
+// output.ResumeReport — whichever --format selects.
+type renderer interface {
+	Render(w io.Writer) error
+}
+
 // Options is the parsed, validated form of every shared flag on the root
 // command. Downstream packages (extraction, llm, output) consume this struct
 // rather than reading flag state directly.
@@ -42,6 +48,7 @@ type Options struct {
 	ScanDepth         int    // max depth when expanding a folder path into nested repos; 0 = default 3
 	ScanExclude       []string // additional dir names to skip when scanning folders
 	Output            string // output file path; empty = auto-name gitbrag-report-{timestamp}.md
+	Format            string // output format: markdown (default) | json | resume
 	MinSignificance   string // floor tier to include: headline|notable|routine (default notable)
 	IncludeRoutine    bool   // sugar: include routine themes too (sets effective floor to routine)
 	NoCluster         bool   // skip cross-repo clustering pass
@@ -93,6 +100,7 @@ v0.1 MVP: pass one or more repo paths. See gitbrag-PRD.md for the full design.`,
 	f.IntVar(&opts.ScanDepth, "scan-depth", 0, "max directory depth when a path is a folder of repos (default 3)")
 	f.StringSliceVar(&opts.ScanExclude, "scan-exclude", nil, "additional directory names to skip when scanning folders; repeatable")
 	f.StringVarP(&opts.Output, "output", "o", "", "output file path (default: gitbrag-report-{timestamp}.md)")
+	f.StringVar(&opts.Format, "format", "markdown", "output format: markdown | json | resume")
 	f.StringVar(&opts.MinSignificance, "min-significance", "notable", "lowest tier to include: headline | notable | routine")
 	f.BoolVar(&opts.IncludeRoutine, "include-routine", false, "include routine themes (scaffolding, one-line fixes, repeated plumbing); same as --min-significance routine")
 	f.BoolVar(&opts.NoCluster, "no-cluster", false, "skip cross-repo clustering pass (keep one section per repo)")
@@ -134,6 +142,16 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 		return err
 	} else if n > 0 && opts.Verbose {
 		fmt.Fprintf(out, "loaded %d var(s) from .env\n", n)
+	}
+
+	format := opts.Format
+	if format == "" {
+		format = "markdown"
+	}
+	switch format {
+	case "markdown", "json", "resume":
+	default:
+		return fmt.Errorf("--format: expected one of markdown, json, resume, got %q", format)
 	}
 
 	since, err := parseDate("--since", opts.Since)
@@ -336,9 +354,13 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 	}
 
 	timestamp := time.Now()
+	ext := ".md"
+	if format == "json" {
+		ext = ".json"
+	}
 	reportPath := opts.Output
 	if reportPath == "" {
-		reportPath = fmt.Sprintf("gitbrag-report-%s.md", timestamp.Format("20060102-150405"))
+		reportPath = fmt.Sprintf("gitbrag-report-%s%s", timestamp.Format("20060102-150405"), ext)
 	}
 	f, err := os.Create(reportPath)
 	if err != nil {
@@ -346,11 +368,14 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 	}
 	defer f.Close()
 
-	report := output.MarkdownReport{
-		GeneratedAt:     timestamp,
-		Accomplishments: accs,
-		HiddenThemes:    hiddenThemes,
-		HiddenRepos:     hiddenRepos,
+	var report renderer
+	switch format {
+	case "json":
+		report = output.JSONReport{GeneratedAt: timestamp, Accomplishments: accs, HiddenThemes: hiddenThemes, HiddenRepos: hiddenRepos}
+	case "resume":
+		report = output.ResumeReport{GeneratedAt: timestamp, Accomplishments: accs}
+	default:
+		report = output.MarkdownReport{GeneratedAt: timestamp, Accomplishments: accs, HiddenThemes: hiddenThemes, HiddenRepos: hiddenRepos}
 	}
 	if err := report.Render(f); err != nil {
 		return fmt.Errorf("render report: %w", err)
@@ -380,7 +405,10 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 
 // deriveSummaryPath returns the path for the companion summary file. If the
 // report was auto-named we mirror the timestamp; if the user passed -o we
-// place the summary alongside it (foo.md → foo-summary.md).
+// place the summary alongside it (foo.json → foo-summary.md). The summary
+// is always plain Markdown prose (written by writeSummary), regardless of
+// the main report's --format, so its extension is always .md — never
+// inherited from the report path.
 func deriveSummaryPath(reportPath string, timestamp time.Time) string {
 	dir, base := filepath.Split(reportPath)
 	if strings.HasPrefix(base, "gitbrag-report-") {
@@ -388,10 +416,7 @@ func deriveSummaryPath(reportPath string, timestamp time.Time) string {
 	}
 	ext := filepath.Ext(base)
 	stem := strings.TrimSuffix(base, ext)
-	if ext == "" {
-		ext = ".md"
-	}
-	return filepath.Join(dir, stem+"-summary"+ext)
+	return filepath.Join(dir, stem+"-summary.md")
 }
 
 func writeSummary(ctx context.Context, provider llm.Provider, accs []model.Accomplishment, path string, timestamp time.Time) error {

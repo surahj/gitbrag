@@ -2,6 +2,7 @@ bin/
 *.test
 *.out
 gitbrag-report-*.md
+gitbrag-report-*.json
 gitbrag-summary-*.md
 .DS_Store
 .env
