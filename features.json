@@ -1,8 +1,7 @@
 {
   "project": "gitbrag",
   "last_updated": "2026-06-17",
-  "post_feat_016_notes": "feat-016 (cross-repo clustering) and feat-019 (SQLite prompt cache) shipped same day. Remaining v0.2+ roadmap: feat-012, feat-015, feat-017, feat-018, feat-020, feat-021, feat-022.",
-  "post_v0_1_notes": "v0.1 MVP closed. Post-MVP refinements: feat-023 (detailed multi-bullet report), feat-013 (GitHub PR enrichment, pulled forward from v0.2), feat-011 (smart-path discovery — folded the scan subcommand into the main path arg).",
+  "post_v0_1_notes": "v0.1 MVP closed. Post-v0.1 shipped: feat-011, feat-013, feat-023, feat-024, feat-025, feat-016, feat-019, feat-017, feat-020. Remaining roadmap: feat-012, feat-015, feat-018, feat-021, feat-022.",
   "notes": "Features derived from gitbrag-PRD.md. v0.1 MVP items are flagged with milestone=v0.1; later items track the roadmap (PRD §10).",
   "features": [
     {
@@ -248,14 +247,14 @@
     {
       "id": "feat-020",
       "name": "Config layering (Viper)",
-      "description": "Precedence: CLI flags > env > ./.gitbrag.yaml > ~/.gitbrag/config.yaml > defaults. `gitbrag config init/get/set`.",
+      "description": "internal/config/ builds a layered Viper instance: CLI flags > GITBRAG_* env vars > ./.gitbrag.yaml (project-local) > ~/.gitbrag/config.yaml (global) > each flag's built-in default. Config keys match flag names exactly (kebab-case, e.g. min-significance). applyConfig() in root.go resolves every Options field through this chain at the top of defaultRun. New `gitbrag config init/get/set` subcommand: init scaffolds ~/.gitbrag/config.yaml with every key commented at its default; get/set read and write the global file directly. A malformed config file produces a visible warning rather than silently degrading.",
       "category": "infra",
-      "milestone": "v1.0",
-      "implemented": false,
+      "milestone": "post-v0.1",
+      "implemented": true,
       "test_type": "unit",
-      "tested": false,
-      "test_notes": "",
-      "added_in_session": "2026-05-28"
+      "tested": true,
+      "test_notes": "23 tests: 8 in internal/config covering explicit precedence-chain cases (global merge, project-overrides-global, env-overrides-config-file, flag-overrides-everything, unchanged-flag-falls-through-to-config, default-when-nothing-set, GlobalPath under fake $HOME), 7 for the config subcommand (init creates/refuses-overwrite/--force, set+get round-trip, set preserves other keys, get on unset key, set overwrites previous value), 2 end-to-end integration tests calling defaultRun directly (not a stub) — a bad format value set only via .gitbrag.yaml trips real validation, an explicit --format flag overrides a conflicting config value. Full suite: 10 packages green, go vet clean. Live binary verification against wallet-service (51 commits, 4 themes): setting min-significance=headline via global config only (no flag) kept 1 theme (the only headline-tier one) and hid the other 3 as routine, matching known significance data exactly; explicit --min-significance notable flag correctly overrode the config value and restored all 4 themes.",
+      "added_in_session": "2026-06-17"
     },
     {
       "id": "feat-021",
