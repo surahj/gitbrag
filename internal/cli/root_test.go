@@ -2,6 +2,7 @@ package cli
 
 import (
 	"bytes"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -173,6 +174,58 @@ func equalStrings(a, b []string) bool {
 		}
 	}
 	return true
+}
+
+func TestDefaultRun_ConfigFileAppliesBeforeFlagValidation(t *testing.T) {
+	// Proves config.Load + applyConfig actually feed defaultRun: a bad
+	// --format value set only via ./.gitbrag.yaml (no flag, no env) must
+	// still trip the format validation. Format validation runs before
+	// discovery, so the path arg never needs to resolve to a real repo.
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile(".gitbrag.yaml", []byte("format: xml\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cmd := NewRootCmd(defaultRun)
+	cmd.SetOut(&bytes.Buffer{})
+	cmd.SetErr(&bytes.Buffer{})
+	cmd.SetArgs([]string{"/nonexistent", "--dry-run"})
+	err := cmd.Execute()
+	if err == nil {
+		t.Fatal("expected error from invalid format set via .gitbrag.yaml, got nil")
+	}
+	if !strings.Contains(err.Error(), "--format") {
+		t.Errorf("expected error to mention --format, got: %v", err)
+	}
+}
+
+func TestDefaultRun_ExplicitFlagOverridesConfigFile(t *testing.T) {
+	// The inverse: a valid --format flag must win over a conflicting (also
+	// valid but different) value in .gitbrag.yaml.
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile(".gitbrag.yaml", []byte("format: json\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	cmd := NewRootCmd(defaultRun)
+	cmd.SetOut(&bytes.Buffer{})
+	cmd.SetErr(&bytes.Buffer{})
+	// markdown is valid, dry-run never reaches discovery's path check for
+	// format errors — but it DOES reach discovery for path resolution, so
+	// use "." (this temp dir, not a git repo) and expect a discovery error
+	// rather than a format error, proving format validation passed.
+	cmd.SetArgs([]string{".", "--format", "markdown", "--dry-run"})
+	err := cmd.Execute()
+	if err == nil {
+		t.Fatal("expected discovery error for non-git-repo path")
+	}
+	if strings.Contains(err.Error(), "--format") {
+		t.Errorf("flag should have overridden config's format:json, but got format error: %v", err)
+	}
 }
 
 func TestDeriveSummaryPath_AutoNamed(t *testing.T) {

@@ -15,6 +15,7 @@ import (
 
 	"github.com/odebodeopeyemi/gitbrag/internal/cache"
 	"github.com/odebodeopeyemi/gitbrag/internal/clustering"
+	"github.com/odebodeopeyemi/gitbrag/internal/config"
 	"github.com/odebodeopeyemi/gitbrag/internal/discovery"
 	"github.com/odebodeopeyemi/gitbrag/internal/extraction"
 	"github.com/odebodeopeyemi/gitbrag/internal/identity"
@@ -22,6 +23,7 @@ import (
 	"github.com/odebodeopeyemi/gitbrag/internal/model"
 	"github.com/odebodeopeyemi/gitbrag/internal/output"
 	"github.com/spf13/cobra"
+	"github.com/spf13/viper"
 )
 
 const dateLayout = "2006-01-02"
@@ -109,6 +111,8 @@ v0.1 MVP: pass one or more repo paths. See gitbrag-PRD.md for the full design.`,
 	f.BoolVar(&opts.DryRun, "dry-run", false, "build LLM prompts and print them to stdout; never call the LLM")
 	f.BoolVarP(&opts.Verbose, "verbose", "v", false, "verbose logging")
 
+	cmd.AddCommand(newConfigCmd())
+
 	return cmd
 }
 
@@ -128,6 +132,32 @@ func Execute(stderr io.Writer) int {
 	return 0
 }
 
+// applyConfig overwrites every Options field with v's resolved value. v
+// already encodes the full precedence chain (flag > env > project config >
+// global config > flag default) for each key, since v was built via
+// config.Load(cmd.Flags()) — so this is a flat re-read, not a merge.
+func applyConfig(v *viper.Viper, opts *Options) {
+	opts.Since = v.GetString("since")
+	opts.Until = v.GetString("until")
+	opts.Authors = v.GetStringSlice("author")
+	opts.LLM = v.GetString("llm")
+	opts.Model = v.GetString("model")
+	opts.OpenAIKey = v.GetString("openai-key")
+	opts.EnrichFromGitHub = v.GetBool("enrich-from-github")
+	opts.GitHubToken = v.GetString("github-token")
+	opts.ScanDepth = v.GetInt("scan-depth")
+	opts.ScanExclude = v.GetStringSlice("scan-exclude")
+	opts.Output = v.GetString("output")
+	opts.Format = v.GetString("format")
+	opts.MinSignificance = v.GetString("min-significance")
+	opts.IncludeRoutine = v.GetBool("include-routine")
+	opts.NoCluster = v.GetBool("no-cluster")
+	opts.NoCache = v.GetBool("no-cache")
+	opts.ClearCache = v.GetBool("clear-cache")
+	opts.DryRun = v.GetBool("dry-run")
+	opts.Verbose = v.GetBool("verbose")
+}
+
 // defaultRun is the production pipeline entrypoint. Currently chains
 // discovery → identity → extraction. LLM synthesis (feat-006/007) and the
 // Markdown renderer (feat-009) land next.
@@ -142,6 +172,21 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 		return err
 	} else if n > 0 && opts.Verbose {
 		fmt.Fprintf(out, "loaded %d var(s) from .env\n", n)
+	}
+
+	// Resolve config layering: CLI flags > env (GITBRAG_*) > ./.gitbrag.yaml
+	// > ~/.gitbrag/config.yaml > each flag's built-in default. Any flag the
+	// user did NOT pass on this invocation is overwritten here with the
+	// layered value; flags the user did pass are untouched (viper checks
+	// pflag.Changed internally).
+	if v, err := config.Load(cmd.Flags()); err != nil {
+		// A malformed config file silently ignored would be more confusing
+		// than an explicit warning — the user's settings just wouldn't take
+		// effect with no indication why. Not fatal: the run still proceeds
+		// on flags/defaults alone.
+		fmt.Fprintf(out, "warning: config load failed (%v) — using flags/defaults only\n", err)
+	} else {
+		applyConfig(v, opts)
 	}
 
 	format := opts.Format
