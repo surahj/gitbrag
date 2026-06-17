@@ -1,12 +1,12 @@
 # Current Session State
 **Date:** 2026-06-17
-**Project status:** v0.1 MVP + feat-011 + feat-013 + feat-023 + feat-024 + feat-025 + feat-016 (cross-repo clustering) + feat-019 (SQLite prompt cache) + feat-017 (JSON/resume output) + feat-020 (Viper config layering).
+**Project status:** v0.1 MVP + feat-011 + feat-013 + feat-023 + feat-024 + feat-025 + feat-016 (cross-repo clustering) + feat-019 (SQLite prompt cache) + feat-017 (JSON/resume output) + feat-020 (Viper config layering) + feat-015 (identity aliases).
 
 ## What works today
 
 A single `./bin/gitbrag <PATHS...>` command that:
 - Accepts a mix of explicit repo paths and parent folders of repos (auto-discovers nested git repos up to `--scan-depth`, default 3).
-- Auto-detects your `user.email` per repo (repo-local first, then global `~/.gitconfig`).
+- **Resolves the full set of "this is me" emails per repo (feat-015):** auto-detected `user.email` (repo-local first, then global `~/.gitconfig`) unioned with every alias saved via `gitbrag identity add/list/remove` (`~/.gitbrag/identity.yaml`). `--author` (repeatable) is a true override — ignores both auto-detect and saved aliases for one-off runs.
 - Auto-loads `.env` from cwd so `OPENAI_API_KEY` doesn't need to be exported manually.
 - **Resolves every flag through layered config (feat-020):** CLI flag > `GITBRAG_*` env var > `./.gitbrag.yaml` (project) > `~/.gitbrag/config.yaml` (global) > built-in default. `gitbrag config init/get/set` manages the global file.
 - Filters commits by author + optional `--since` / `--until` window.
@@ -21,30 +21,27 @@ A single `./bin/gitbrag <PATHS...>` command that:
 - Output goes to `./gitbrag-report-{timestamp}.{md|json}` unless `-o` says otherwise.
 
 ## Tests
-- **141 tests** across 10 packages, all green: `go test ./... -count=1`.
+- **168 tests** across 10 packages, all green: `go test ./... -count=1`.
 - `go vet ./...` clean.
 
-## Last smoke run (2026-06-17, post feat-020)
+## Last smoke run (2026-06-17, post feat-015)
 
-`wallet-service` (51 commits, 4 themes), isolated `$HOME` to avoid touching the real global config: set `min-significance: headline` via `gitbrag config set` only (no flag) — run kept exactly 1 theme (the only headline-tier one, "Mass Crediting System") and hid the other 3 as routine, matching known significance data exactly. Then ran with explicit `--min-significance notable` — flag correctly overrode the config value, all 4 themes returned. Confirms config layering drives real filtering behavior end-to-end, not just validation.
+`wallet-service`: found a real duplicate identity in the wild — `odebodeopeyemi@gmail.com` (51 commits) vs `odebodeeopeyemi@gmail.com` (3 commits, a typo variant from a misconfigured git client somewhere), silently missing from every prior gitbrag run against this repo. Adding the typo email via `gitbrag identity add` took matched commits from 51 to 54, exactly closing the gap. `--author` override verified to ignore both auto-detect and saved aliases when explicitly passed.
 
 ## Commits (recent)
-1. `feat(feat-016)` — cross-repo clustering (7df2609)
-2. `feat(feat-019)` — SQLite prompt-response cache (0ed0dd3)
-3. `feat(feat-017)` — JSON and resume output formats (032921a)
-4. `feat(feat-020)` — Viper config layering + config subcommand (ef0550a)
+1. `feat(feat-017)` — JSON and resume output formats (032921a)
+2. `feat(feat-020)` — Viper config layering + config subcommand (ef0550a)
+3. `feat(feat-015)` — author identity aliases (802bfab)
 
-## Next steps
+## Session plan (in progress)
 
-Open candidates, no strong lean yet — ask the user which direction:
-1. **`feat-021`** — goreleaser release pipeline (cross-platform binaries, Homebrew tap, Docker image). Needed before anyone besides the author can install it.
-2. **`feat-012`/`feat-015`/`feat-018`** — product features (GitHub user mode, identity aliases, interactive refinement).
-3. **`feat-022`** — OSS readiness docs (LICENSE, CONTRIBUTING, README privacy table). Pairs naturally with feat-021 if going public.
-4. **Clustering threshold tuning** — minor, only worth doing if loose merges (like nsoft+wallet matching on "transaction") recur in practice.
+User asked to build the remaining product-feature roadmap (parking feat-021/feat-022 distribution work for now — no near-term need to distribute outside this machine). Order:
+1. ~~feat-015 — author identity aliases~~ ✅ done
+2. **feat-012 — GitHub user mode** (`gitbrag user @handle`) — next
+3. feat-018 — interactive refinement
 
 ## Roadmap items still ahead
-- `feat-012` — GitHub user mode (`gitbrag user @handle`)
-- `feat-015` — author identity aliases
+- `feat-012` — GitHub user mode (`gitbrag user @handle`) — **up next**
 - `feat-018` — interactive refinement
-- `feat-021` — goreleaser release pipeline
-- `feat-022` — OSS readiness docs
+- `feat-021` — goreleaser release pipeline (parked — no current need to distribute outside this machine)
+- `feat-022` — OSS readiness docs (parked alongside feat-021)
