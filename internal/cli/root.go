@@ -112,6 +112,7 @@ v0.1 MVP: pass one or more repo paths. See gitbrag-PRD.md for the full design.`,
 	f.BoolVarP(&opts.Verbose, "verbose", "v", false, "verbose logging")
 
 	cmd.AddCommand(newConfigCmd())
+	cmd.AddCommand(newIdentityCmd())
 
 	return cmd
 }
@@ -266,13 +267,14 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 	var hiddenThemes int
 	var hiddenRepos []string
 	for _, r := range repos {
-		email, err := identity.ForRepo(r)
+		emails, err := identity.ResolveEmails(r, opts.Authors)
 		if err != nil {
 			return err
 		}
+		emailLabel := strings.Join(emails, ", ")
 		contribs, err := extraction.Extract(ctx, extraction.Options{
 			RepoPath: r,
-			Emails:   []string{email},
+			Emails:   emails,
 			Since:    since,
 			Until:    until,
 		})
@@ -304,27 +306,27 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 
 		if opts.DryRun {
 			if len(contribs) == 0 {
-				fmt.Fprintf(out, "--- %s (author: %s): 0 commits — no prompt to build ---\n\n", r, email)
+				fmt.Fprintf(out, "--- %s (author: %s): 0 commits — no prompt to build ---\n\n", r, emailLabel)
 				continue
 			}
 			prompt, err := llm.BuildRepoPrompt(r, contribs)
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(out, "--- %s (author: %s, %d commits) ---\n", r, email, len(contribs))
+			fmt.Fprintf(out, "--- %s (author: %s, %d commits) ---\n", r, emailLabel, len(contribs))
 			fmt.Fprintln(out, prompt)
 			continue
 		}
 
 		if len(contribs) == 0 {
-			fmt.Fprintf(out, "  - %s  (author: %s): 0 commits — skipping\n", r, email)
+			fmt.Fprintf(out, "  - %s  (author: %s): 0 commits — skipping\n", r, emailLabel)
 			continue
 		}
 		prompt, err := llm.BuildRepoPrompt(r, contribs)
 		if err != nil {
 			return err
 		}
-		fmt.Fprintf(out, "  - %s  (author: %s, %d commits) → asking %s ...\n", r, email, len(contribs), provider.Name())
+		fmt.Fprintf(out, "  - %s  (author: %s, %d commits) → asking %s ...\n", r, emailLabel, len(contribs), provider.Name())
 		resp, err := provider.Complete(ctx, llm.CompletionRequest{
 			Prompt:     prompt,
 			JSONSchema: llm.AccomplishmentsSchema(),

@@ -1,7 +1,8 @@
-// Package identity resolves which commits belong to the user. v0.1 only
-// auto-detects user.email from git's own config precedence (repo-local
-// .git/config beats global ~/.gitconfig). Manual aliases, GitHub no-reply
-// address resolution, and the ~/.gitbrag/identity.yaml store land in feat-015.
+// Package identity resolves which commits belong to the user. ForRepo
+// auto-detects a single email from git's own config precedence (repo-local
+// .git/config beats global ~/.gitconfig). ResolveEmails (feat-015) widens
+// that to the full set of "this is also me" addresses: saved aliases from
+// ~/.gitbrag/identity.yaml, plus --author overrides for one-off runs.
 package identity
 
 import (
@@ -11,6 +12,47 @@ import (
 	"github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/config"
 )
+
+// ResolveEmails returns the full set of email addresses extraction should
+// match against for repoPath.
+//
+// If overrides is non-empty (from repeatable --author flags), it is used
+// verbatim — a true override, ignoring both git-config auto-detection and
+// saved identity aliases. This is for one-off runs (e.g. inspecting a
+// colleague's contributions) where mixing in your own identity would be
+// wrong.
+//
+// Otherwise the result is the repo's auto-detected git-config email (if
+// any) unioned with every alias saved via `gitbrag identity add` in
+// ~/.gitbrag/identity.yaml — the common case of "this is also me" across
+// a work email, a personal email, and a GitHub no-reply address.
+//
+// Returns ErrNoEmail only when overrides is empty AND there is no
+// git-config email AND no saved aliases.
+func ResolveEmails(repoPath string, overrides []string) ([]string, error) {
+	if len(overrides) > 0 {
+		return dedupeLower(overrides), nil
+	}
+
+	var emails []string
+	if email, err := ForRepo(repoPath); err == nil {
+		emails = append(emails, email)
+	} else if !errors.Is(err, ErrNoEmail) {
+		return nil, err
+	}
+
+	aliases, err := LoadAliases()
+	if err != nil {
+		return nil, err
+	}
+	emails = append(emails, aliases...)
+
+	emails = dedupeLower(emails)
+	if len(emails) == 0 {
+		return nil, ErrNoEmail
+	}
+	return emails, nil
+}
 
 // ErrNoEmail is returned when neither the repo-local nor the global git
 // config defines a user.email. It's exported so callers can suggest the

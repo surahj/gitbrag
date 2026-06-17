@@ -96,3 +96,76 @@ func TestForRepo_NotARepo(t *testing.T) {
 		t.Fatal("expected error for non-repo path")
 	}
 }
+
+func TestResolveEmails_OverrideIgnoresAutoDetectAndAliases(t *testing.T) {
+	isolateHome(t, "global@example.com")
+	AddAlias("alias@example.com")
+	repo := initRepo(t, "local@example.com")
+
+	got, err := ResolveEmails(repo, []string{"override@example.com"})
+	if err != nil {
+		t.Fatalf("ResolveEmails: %v", err)
+	}
+	if len(got) != 1 || got[0] != "override@example.com" {
+		t.Errorf("got %v, want only the override (auto-detect and aliases ignored)", got)
+	}
+}
+
+func TestResolveEmails_AutoDetectUnionedWithAliases(t *testing.T) {
+	isolateHome(t, "")
+	AddAlias("alias1@example.com")
+	AddAlias("alias2@example.com")
+	repo := initRepo(t, "local@example.com")
+
+	got, err := ResolveEmails(repo, nil)
+	if err != nil {
+		t.Fatalf("ResolveEmails: %v", err)
+	}
+	want := map[string]bool{"local@example.com": true, "alias1@example.com": true, "alias2@example.com": true}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want 3 emails (local + 2 aliases)", got)
+	}
+	for _, e := range got {
+		if !want[e] {
+			t.Errorf("unexpected email %q in result", e)
+		}
+	}
+}
+
+func TestResolveEmails_AliasesOnlyWhenNoAutoDetect(t *testing.T) {
+	isolateHome(t, "") // no global email
+	AddAlias("alias@example.com")
+	repo := initRepo(t, "") // no local email either
+
+	got, err := ResolveEmails(repo, nil)
+	if err != nil {
+		t.Fatalf("ResolveEmails: %v", err)
+	}
+	if len(got) != 1 || got[0] != "alias@example.com" {
+		t.Errorf("got %v, want [alias@example.com]", got)
+	}
+}
+
+func TestResolveEmails_NoEmailAnywhereReturnsErrNoEmail(t *testing.T) {
+	isolateHome(t, "")
+	repo := initRepo(t, "")
+
+	_, err := ResolveEmails(repo, nil)
+	if !errors.Is(err, ErrNoEmail) {
+		t.Fatalf("got %v, want ErrNoEmail", err)
+	}
+}
+
+func TestResolveEmails_DedupesAutoDetectAgainstAlias(t *testing.T) {
+	isolateHome(t, "")
+	AddAlias("Local@Example.com") // same address, different casing, saved as an alias too
+	repo := initRepo(t, "local@example.com")
+
+	got, err := ResolveEmails(repo, nil)
+	if err != nil {
+		t.Fatalf("ResolveEmails: %v", err)
+	}
+	if len(got) != 1 {
+		t.Errorf("expected case-insensitive dedup to 1 email, got %v", got)
+	}
+}
