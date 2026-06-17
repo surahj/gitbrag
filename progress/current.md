@@ -1,6 +1,6 @@
 # Current Session State
-**Date:** 2026-06-16
-**Project status:** v0.1 MVP + feat-011 + feat-013 + feat-023 + feat-024 + feat-025 + feat-016 (cross-repo clustering) + feat-019 (SQLite prompt cache).
+**Date:** 2026-06-17
+**Project status:** v0.1 MVP + feat-011 + feat-013 + feat-023 + feat-024 + feat-025 + feat-016 (cross-repo clustering) + feat-019 (SQLite prompt cache) + feat-017 (JSON/resume output formats).
 
 ## What works today
 
@@ -11,41 +11,40 @@ A single `./bin/gitbrag <PATHS...>` command that:
 - Filters commits by author + optional `--since` / `--until` window.
 - Optionally pulls PR titles + descriptions from GitHub via `--enrich-from-github`.
 - Builds a STAR-format prompt per repo (previewable with `--dry-run`) and asks an LLM (OpenAI `gpt-4o-mini` by default; `--llm ollama` for fully local) for multiple distinct accomplishment themes.
-- **Caches every LLM call** (feat-019) in `~/.gitbrag/cache.db`, keyed by SHA-256(provider+model+prompt+schema). Re-running against the same repo state is near-instant. `--no-cache` skips it, `--clear-cache` wipes it first.
+- **Caches every LLM call** (feat-019) in `~/.gitbrag/cache.db`, keyed by SHA-256(provider+model+prompt+schema). `--no-cache` skips it, `--clear-cache` wipes it first.
 - Sanitizes the LLM response before rendering: drops fabricated SHAs, collapses single-SHA padding, strips stray markdown headers from narrative.
 - Filters by significance floor (`--min-significance notable` by default): routine themes hidden unless `--include-routine` is passed.
 - **Cross-repo clustering (feat-016):** groups similar themes from different repos by Jaccard title-similarity and re-synthesizes each group into one unified cross-repo narrative via a second LLM call. `--no-cluster` skips it.
-- Renders a Markdown report grouped by repo (or cross-repo cluster), each theme carrying title + narrative + key-work bullets + impact + file areas + resume bullet + evidence SHAs + confidence.
-- Writes a companion `gitbrag-summary-{timestamp}.md`.
-- Output goes to `./gitbrag-report-{timestamp}.md` (+ matching summary file) unless `-o` says otherwise.
+- **Three output formats (feat-017):** `--format markdown` (default, detailed per-repo report), `--format json` (clean structured shape for downstream tooling), `--format resume` (flat, headline-first bullet list for pasting into a resume). Output extension follows format.
+- Writes a companion `gitbrag-summary-{timestamp}.md` (always Markdown, regardless of `--format`).
+- Output goes to `./gitbrag-report-{timestamp}.{md|json}` unless `-o` says otherwise.
 
 ## Tests
-- **104 tests** across 9 packages, all green: `go test ./... -count=1`.
+- **118 tests** across 9 packages, all green: `go test ./... -count=1`.
 - `go vet ./...` clean.
 
-## Last smoke run (2026-06-16, post feat-019)
+## Last smoke run (2026-06-17, post feat-017)
 
-40 repos in `~/Desktop/choplife/micro-service`: cold run ~4 min, second run (100% cache hit) ~8 s, byte-identical report content confirmed by diff. `--no-cache` verified to make zero DB writes; `--clear-cache` verified to wipe then repopulate on the same invocation.
+`wallet-service` (4 themes, 51 commits): ran all three `--format` values and confirmed titles, narratives, key_work, file_areas, and resume_bullet text are byte-identical across markdown/json/resume — same underlying data, three projections.
 
-## Commits (this session)
+## Commits (recent)
 1. `feat(feat-024)` — anti-hallucination prompt floor + output sanitize (2df1a19)
 2. `feat(feat-025)` — companion plain-voice summary file + .env auto-load (ec61bef)
-3. `docs` — sync features.json + progress for feat-024/025 (33ac38f)
-4. `docs` — 2026-06-16 smoke run results (6c0bb96)
-5. `feat(feat-016)` — cross-repo clustering (7df2609)
-6. `docs` — sync features.json + progress for feat-016 (c17232e)
-7. `feat(feat-019)` — SQLite prompt-response cache (0ed0dd3)
+3. `feat(feat-016)` — cross-repo clustering (7df2609)
+4. `feat(feat-019)` — SQLite prompt-response cache (0ed0dd3)
+5. `feat(feat-017)` — JSON and resume output formats (032921a)
 
 ## Next steps
 
-1. **Tune clustering threshold / max group size** — the 0.4 Jaccard threshold is a starting point. If loose merges (e.g. nsoft+wallet matched on "transaction") recur, consider raising to 0.5 or capping group size.
-2. **`feat-017` (JSON / resume output formats)** — the per-theme shape is now stable across two post-v0.1 features; a `--format json` flag and resume-only renderer are straightforward next.
-3. **Cache hygiene** — no TTL or size cap yet on `~/.gitbrag/cache.db`. Fine for now; revisit if it grows unwieldy across many large trees.
+Open candidates, no strong lean yet — ask the user which direction:
+1. **`feat-020`** — Viper config layering (CLI flags > env > ./.gitbrag.yaml > ~/.gitbrag/config.yaml > defaults). Needed before gitbrag is comfortable to use daily across multiple projects.
+2. **`feat-021`** — goreleaser release pipeline (cross-platform binaries, Homebrew tap, Docker image). Needed before anyone besides the author can install it.
+3. **`feat-012`/`feat-015`/`feat-018`** — product features (GitHub user mode, identity aliases, interactive refinement).
+4. **Clustering threshold tuning** — minor, only worth doing if loose merges (like nsoft+wallet matching on "transaction") recur in practice.
 
 ## Roadmap items still ahead
 - `feat-012` — GitHub user mode (`gitbrag user @handle`)
 - `feat-015` — author identity aliases
-- `feat-017` — JSON / resume output formats
 - `feat-018` — interactive refinement
 - `feat-020` — Viper config layering
 - `feat-021` — goreleaser release pipeline

@@ -1,6 +1,6 @@
 {
   "project": "gitbrag",
-  "last_updated": "2026-06-16",
+  "last_updated": "2026-06-17",
   "post_feat_016_notes": "feat-016 (cross-repo clustering) and feat-019 (SQLite prompt cache) shipped same day. Remaining v0.2+ roadmap: feat-012, feat-015, feat-017, feat-018, feat-020, feat-021, feat-022.",
   "post_v0_1_notes": "v0.1 MVP closed. Post-MVP refinements: feat-023 (detailed multi-bullet report), feat-013 (GitHub PR enrichment, pulled forward from v0.2), feat-011 (smart-path discovery — folded the scan subcommand into the main path arg).",
   "notes": "Features derived from gitbrag-PRD.md. v0.1 MVP items are flagged with milestone=v0.1; later items track the roadmap (PRD §10).",
@@ -212,14 +212,14 @@
     {
       "id": "feat-017",
       "name": "JSON and resume output formats",
-      "description": "--format {json,resume,stdout} renderers in internal/output/.",
+      "description": "--format markdown|json|resume (default markdown). JSONReport and ResumeReport in internal/output/ implement the same Render(io.Writer) interface as MarkdownReport. JSON exposes a clean, stable shape (repos, date range, commit count, all per-theme fields) rather than internal model types directly. Resume format is a flat, headline-first bullet list. Output filename extension follows format (.json for json, .md for markdown/resume).",
       "category": "ui",
-      "milestone": "v0.4",
-      "implemented": false,
+      "milestone": "post-v0.1",
+      "implemented": true,
       "test_type": "unit",
-      "tested": false,
-      "test_notes": "",
-      "added_in_session": "2026-05-28"
+      "tested": true,
+      "test_notes": "14 new tests: 7 in internal/output (json valid-JSON round-trip, date-range omission when empty, hidden-fields omission when zero; resume header/date, flat-list-no-headers, headline-first ordering, empty-bullet skip) + 7 in internal/cli (--format defaults to markdown, --format flag parses, invalid --format rejected via defaultRun directly, plus 3 deriveSummaryPath regression tests). Full suite: 9 packages green, go vet clean. Bug found during smoke testing and fixed: deriveSummaryPath was inheriting the main report's extension for the companion summary file, so --format json -o foo.json produced foo-summary.json containing Markdown prose instead of JSON — summary extension is now always .md regardless of report format. Also added gitbrag-report-*.json to .gitignore. Live verification against wallet-service (4 themes, 51 commits): titles, narratives, key_work, file_areas, and resume_bullet text confirmed byte-identical across markdown, json, and resume outputs.",
+      "added_in_session": "2026-06-17"
     },
     {
       "id": "feat-018",
