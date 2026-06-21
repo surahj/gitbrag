@@ -23,6 +23,7 @@ import (
 	"github.com/odebodeopeyemi/gitbrag/internal/model"
 	"github.com/odebodeopeyemi/gitbrag/internal/output"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 	"github.com/spf13/viper"
 )
 
@@ -56,6 +57,7 @@ type Options struct {
 	NoCluster         bool   // skip cross-repo clustering pass
 	NoCache           bool   // skip the prompt-response cache for this run
 	ClearCache        bool   // wipe the cache before running
+	GitHubIdentityEmails []string // set internally by `gitbrag user` mode; when non-empty, takes precedence over Authors and is immune to config-layering (see defaultRun)
 	DryRun  bool     // build prompts and print them; never call the LLM (PRD §5.5.4 preview)
 	Verbose bool
 }
@@ -63,6 +65,36 @@ type Options struct {
 // Version is set by main from the linker-injected version string so that
 // Cobra's built-in --version flag has something to print.
 var Version = "dev"
+
+// bindPipelineFlags registers every flag shared between the path-based root
+// command and `gitbrag user` (feat-012), binding each to opts so both
+// entrypoints feed defaultRun identically via config.Load(cmd.Flags()).
+//
+// Deliberately NOT included here: --author, --scan-depth, --scan-exclude.
+// Those are root-only: scan-depth/scan-exclude only make sense when
+// resolving local folder-of-repos paths (gitbrag user already hands
+// defaultRun concrete single-repo clone paths), and --author is replaced in
+// user mode by GitHub-derived identity (see Options.GitHubIdentityEmails) —
+// registering it here would let config-layering's blanket re-read in
+// applyConfig silently clobber that resolved identity back to empty.
+func bindPipelineFlags(f *pflag.FlagSet, opts *Options) {
+	f.StringVar(&opts.Since, "since", "", "only include commits on or after this date (YYYY-MM-DD)")
+	f.StringVar(&opts.Until, "until", "", "only include commits on or before this date (YYYY-MM-DD)")
+	f.StringVar(&opts.LLM, "llm", "openai", "LLM provider: openai (default) or ollama (local, privacy-conscious)")
+	f.StringVar(&opts.Model, "model", "", "provider-specific model name (e.g. gpt-4o, gpt-4o-mini, llama3)")
+	f.StringVar(&opts.OpenAIKey, "openai-key", "", "OpenAI API key (overrides $OPENAI_API_KEY)")
+	f.BoolVar(&opts.EnrichFromGitHub, "enrich-from-github", false, "pull PR titles + descriptions via the GitHub API (recommended for teams that write good PRs but terse commits)")
+	f.StringVar(&opts.GitHubToken, "github-token", "", "GitHub token for --enrich-from-github (overrides $GITHUB_TOKEN)")
+	f.StringVarP(&opts.Output, "output", "o", "", "output file path (default: gitbrag-report-{timestamp}.md)")
+	f.StringVar(&opts.Format, "format", "markdown", "output format: markdown | json | resume")
+	f.StringVar(&opts.MinSignificance, "min-significance", "notable", "lowest tier to include: headline | notable | routine")
+	f.BoolVar(&opts.IncludeRoutine, "include-routine", false, "include routine themes (scaffolding, one-line fixes, repeated plumbing); same as --min-significance routine")
+	f.BoolVar(&opts.NoCluster, "no-cluster", false, "skip cross-repo clustering pass (keep one section per repo)")
+	f.BoolVar(&opts.NoCache, "no-cache", false, "skip the prompt-response cache; always call the LLM")
+	f.BoolVar(&opts.ClearCache, "clear-cache", false, "wipe the prompt-response cache before running")
+	f.BoolVar(&opts.DryRun, "dry-run", false, "build LLM prompts and print them to stdout; never call the LLM")
+	f.BoolVarP(&opts.Verbose, "verbose", "v", false, "verbose logging")
+}
 
 // NewRootCmd builds the root Cobra command. runFn is the pipeline entrypoint
 // invoked once flags have been parsed into Options; tests pass a stub.
@@ -91,28 +123,14 @@ v0.1 MVP: pass one or more repo paths. See gitbrag-PRD.md for the full design.`,
 	}
 
 	f := cmd.Flags()
-	f.StringVar(&opts.Since, "since", "", "only include commits on or after this date (YYYY-MM-DD)")
-	f.StringVar(&opts.Until, "until", "", "only include commits on or before this date (YYYY-MM-DD)")
 	f.StringSliceVar(&opts.Authors, "author", nil, "author email override; repeatable")
-	f.StringVar(&opts.LLM, "llm", "openai", "LLM provider: openai (default) or ollama (local, privacy-conscious)")
-	f.StringVar(&opts.Model, "model", "", "provider-specific model name (e.g. gpt-4o, gpt-4o-mini, llama3)")
-	f.StringVar(&opts.OpenAIKey, "openai-key", "", "OpenAI API key (overrides $OPENAI_API_KEY)")
-	f.BoolVar(&opts.EnrichFromGitHub, "enrich-from-github", false, "pull PR titles + descriptions via the GitHub API (recommended for teams that write good PRs but terse commits)")
-	f.StringVar(&opts.GitHubToken, "github-token", "", "GitHub token for --enrich-from-github (overrides $GITHUB_TOKEN)")
 	f.IntVar(&opts.ScanDepth, "scan-depth", 0, "max directory depth when a path is a folder of repos (default 3)")
 	f.StringSliceVar(&opts.ScanExclude, "scan-exclude", nil, "additional directory names to skip when scanning folders; repeatable")
-	f.StringVarP(&opts.Output, "output", "o", "", "output file path (default: gitbrag-report-{timestamp}.md)")
-	f.StringVar(&opts.Format, "format", "markdown", "output format: markdown | json | resume")
-	f.StringVar(&opts.MinSignificance, "min-significance", "notable", "lowest tier to include: headline | notable | routine")
-	f.BoolVar(&opts.IncludeRoutine, "include-routine", false, "include routine themes (scaffolding, one-line fixes, repeated plumbing); same as --min-significance routine")
-	f.BoolVar(&opts.NoCluster, "no-cluster", false, "skip cross-repo clustering pass (keep one section per repo)")
-	f.BoolVar(&opts.NoCache, "no-cache", false, "skip the prompt-response cache; always call the LLM")
-	f.BoolVar(&opts.ClearCache, "clear-cache", false, "wipe the prompt-response cache before running")
-	f.BoolVar(&opts.DryRun, "dry-run", false, "build LLM prompts and print them to stdout; never call the LLM")
-	f.BoolVarP(&opts.Verbose, "verbose", "v", false, "verbose logging")
+	bindPipelineFlags(f, opts)
 
 	cmd.AddCommand(newConfigCmd())
 	cmd.AddCommand(newIdentityCmd())
+	cmd.AddCommand(newUserCmd(opts, runFn))
 
 	return cmd
 }
@@ -263,11 +281,19 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 		fmt.Fprintf(out, "gitbrag %s — DRY RUN: previewing prompts for %d repo(s); LLM will NOT be called\n\n", Version, len(repos))
 	}
 
+	// gitbrag user mode resolves identity from the GitHub handle (no-reply
+	// address + profile email + saved aliases) and sets this instead of
+	// Authors — it must win over both --author and config-layered Authors.
+	authorOverrides := opts.Authors
+	if len(opts.GitHubIdentityEmails) > 0 {
+		authorOverrides = opts.GitHubIdentityEmails
+	}
+
 	var accs []model.Accomplishment
 	var hiddenThemes int
 	var hiddenRepos []string
 	for _, r := range repos {
-		emails, err := identity.ResolveEmails(r, opts.Authors)
+		emails, err := identity.ResolveEmails(r, authorOverrides)
 		if err != nil {
 			return err
 		}

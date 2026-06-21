@@ -13,6 +13,46 @@ import (
 	"github.com/go-git/go-git/v5/config"
 )
 
+// ForGitHubUser returns the set of emails that count as identity for a
+// GitHub user discovered via `gitbrag user <handle>` (feat-012). The repos
+// in that mode are fresh clones with no local git config of their own, so
+// ForRepo-style auto-detection doesn't apply — identity instead comes from:
+//
+//  1. The constructed no-reply commit address GitHub assigns every account
+//     ({id}+{login}@users.noreply.github.com), which is what most commits
+//     pushed through the GitHub web UI or default git clients carry.
+//  2. The account's public profile email, if the user has made one visible.
+//  3. Every alias saved via `gitbrag identity add` — covers commits made
+//     with a personal/work email that isn't discoverable from the API.
+//
+// overrides (--author-equivalent), if non-empty, replaces all of the above
+// — same true-override semantics as ResolveEmails.
+func ForGitHubUser(id int64, login, profileEmail string, overrides []string) ([]string, error) {
+	if len(overrides) > 0 {
+		return dedupeLower(overrides), nil
+	}
+
+	var emails []string
+	if login != "" {
+		emails = append(emails, fmt.Sprintf("%d+%s@users.noreply.github.com", id, login))
+	}
+	if profileEmail != "" {
+		emails = append(emails, profileEmail)
+	}
+
+	aliases, err := LoadAliases()
+	if err != nil {
+		return nil, err
+	}
+	emails = append(emails, aliases...)
+
+	emails = dedupeLower(emails)
+	if len(emails) == 0 {
+		return nil, ErrNoEmail
+	}
+	return emails, nil
+}
+
 // ResolveEmails returns the full set of email addresses extraction should
 // match against for repoPath.
 //

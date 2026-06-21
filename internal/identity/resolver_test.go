@@ -156,6 +156,66 @@ func TestResolveEmails_NoEmailAnywhereReturnsErrNoEmail(t *testing.T) {
 	}
 }
 
+func TestForGitHubUser_ConstructsNoReplyAndUnionsAliases(t *testing.T) {
+	isolateHome(t, "")
+	AddAlias("personal@example.com")
+
+	got, err := ForGitHubUser(12345, "octocat", "", nil)
+	if err != nil {
+		t.Fatalf("ForGitHubUser: %v", err)
+	}
+	want := map[string]bool{
+		"12345+octocat@users.noreply.github.com": true,
+		"personal@example.com":                   true,
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want 2 emails (no-reply + alias)", got)
+	}
+	for _, e := range got {
+		if !want[e] {
+			t.Errorf("unexpected email %q", e)
+		}
+	}
+}
+
+func TestForGitHubUser_IncludesProfileEmail(t *testing.T) {
+	isolateHome(t, "")
+	got, err := ForGitHubUser(12345, "octocat", "octocat@github.com", nil)
+	if err != nil {
+		t.Fatalf("ForGitHubUser: %v", err)
+	}
+	found := false
+	for _, e := range got {
+		if e == "octocat@github.com" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("expected profile email in result, got %v", got)
+	}
+}
+
+func TestForGitHubUser_OverrideIgnoresEverythingElse(t *testing.T) {
+	isolateHome(t, "")
+	AddAlias("alias@example.com")
+
+	got, err := ForGitHubUser(12345, "octocat", "octocat@github.com", []string{"override@example.com"})
+	if err != nil {
+		t.Fatalf("ForGitHubUser: %v", err)
+	}
+	if len(got) != 1 || got[0] != "override@example.com" {
+		t.Errorf("got %v, want only the override", got)
+	}
+}
+
+func TestForGitHubUser_NoLoginNoAliasesReturnsErrNoEmail(t *testing.T) {
+	isolateHome(t, "")
+	_, err := ForGitHubUser(0, "", "", nil)
+	if !errors.Is(err, ErrNoEmail) {
+		t.Fatalf("got %v, want ErrNoEmail", err)
+	}
+}
+
 func TestResolveEmails_DedupesAutoDetectAgainstAlias(t *testing.T) {
 	isolateHome(t, "")
 	AddAlias("Local@Example.com") // same address, different casing, saved as an alias too
