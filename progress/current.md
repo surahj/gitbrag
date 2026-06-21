@@ -1,36 +1,42 @@
 # Current Session State
 **Date:** 2026-06-21
-**Project status:** v0.1 MVP + feat-011 + feat-013 + feat-023 + feat-024 + feat-025 + feat-016 + feat-019 + feat-017 + feat-020 + feat-015 + feat-012 (GitHub user mode).
+**Project status:** v0.1 MVP + feat-011 + feat-013 + feat-023 + feat-024 + feat-025 + feat-016 + feat-019 + feat-017 + feat-020 + feat-015 + feat-012 + feat-018 (interactive refinement). All planned product-feature roadmap items are now shipped.
 
 ## What works today
 
-A single `./bin/gitbrag <PATHS...>` command, plus a new `gitbrag user <handle>` mode:
-- Path mode: mixes explicit repo paths and parent folders of repos (auto-discovers nested git repos up to `--scan-depth`).
-- **User mode (feat-012):** `gitbrag user <handle>` discovers a GitHub user's public repos via the API, clones them to a temp dir, and runs the same pipeline. Forks excluded by default; identity resolved from the GitHub no-reply address + public profile email + saved aliases. `--token`/`--include-forks`/`--max-repos`.
-- **Identity (feat-015):** auto-detected `user.email` unioned with saved aliases (`gitbrag identity add/list/remove`, `~/.gitbrag/identity.yaml`). `--author` is a true override.
+- Path mode: `gitbrag <paths...>` — explicit repos or parent folders of repos.
+- **User mode (feat-012):** `gitbrag user <handle>` discovers + clones a GitHub user's public repos and runs the same pipeline.
+- **Identity (feat-015):** auto-detected email unioned with saved aliases (`gitbrag identity add/list/remove`). `--author` is a true override.
 - **Layered config (feat-020):** CLI flag > `GITBRAG_*` env > `./.gitbrag.yaml` > `~/.gitbrag/config.yaml` > default. `gitbrag config init/get/set`.
 - **Prompt cache (feat-019):** `~/.gitbrag/cache.db`, `--no-cache`/`--clear-cache`.
-- **Cross-repo clustering (feat-016):** groups similar themes across repos into one narrative. `--no-cluster`.
+- **Cross-repo clustering (feat-016):** groups similar themes across repos. `--no-cluster`.
 - **Three output formats (feat-017):** `--format markdown|json|resume`.
+- **Interactive refinement (feat-018):** `--interactive`/`-i` reviews each accomplishment before writing — accept/reject/edit/regenerate-with-feedback.
 - Anti-hallucination sanitize pass + significance-floor filtering (`--min-significance`, `--include-routine`).
 - Companion `gitbrag-summary-{timestamp}.md` plain-voice file.
 
 ## Tests
-- **188 tests** across 10 packages, all green: `go test ./... -count=1`. `go vet` clean.
+- **205 tests** across 10 packages, all green: `go test ./... -count=1`. `go vet` clean.
 
 ## Commits (recent)
-1. `feat(feat-020)` — Viper config layering + config subcommand (ef0550a)
-2. `feat(feat-015)` — author identity aliases (802bfab)
-3. `feat(feat-012)` — GitHub user mode (27031d4)
+1. `feat(feat-015)` — author identity aliases (802bfab)
+2. `feat(feat-012)` — GitHub user mode (27031d4)
+3. `feat(feat-018)` — interactive refinement (edd7cf2)
 
-## Session plan (in progress)
+## Session plan — complete
 
-Building the remaining product-feature roadmap (feat-021/feat-022 distribution work parked — no near-term need to distribute outside this machine).
+User asked to build out the remaining product-feature roadmap, parking feat-021/feat-022 (distribution work — no near-term need to distribute outside this machine).
 1. ~~feat-015 — author identity aliases~~ ✅
 2. ~~feat-012 — GitHub user mode~~ ✅
-3. **feat-018 — interactive refinement** — next
+3. ~~feat-018 — interactive refinement~~ ✅
 
-## Roadmap items still ahead
-- `feat-018` — interactive refinement (accept/reject/edit bullets, regenerate with feedback) — **up next**
-- `feat-021` — goreleaser release pipeline (parked)
-- `feat-022` — OSS readiness docs (parked alongside feat-021)
+All three done. Project has no open in-progress feature work.
+
+## Roadmap items still ahead (parked, no current need)
+- `feat-021` — goreleaser release pipeline
+- `feat-022` — OSS readiness docs
+
+## Possible next directions (no strong lean — ask the user)
+- Real-world usage: run `gitbrag` (or `gitbrag user <handle>`) against more of the engineer's own history and see what surfaces.
+- Tune the clustering Jaccard threshold if loose merges (e.g. nsoft+wallet matching on "transaction") recur.
+- Revisit feat-021/022 if/when distributing to others becomes a real need.
