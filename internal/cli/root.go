@@ -58,6 +58,7 @@ type Options struct {
 	NoCache           bool   // skip the prompt-response cache for this run
 	ClearCache        bool   // wipe the cache before running
 	GitHubIdentityEmails []string // set internally by `gitbrag user` mode; when non-empty, takes precedence over Authors and is immune to config-layering (see defaultRun)
+	Interactive bool   // review each accomplishment (accept/reject/edit/regenerate) before writing the report
 	DryRun  bool     // build prompts and print them; never call the LLM (PRD §5.5.4 preview)
 	Verbose bool
 }
@@ -94,6 +95,7 @@ func bindPipelineFlags(f *pflag.FlagSet, opts *Options) {
 	f.BoolVar(&opts.ClearCache, "clear-cache", false, "wipe the prompt-response cache before running")
 	f.BoolVar(&opts.DryRun, "dry-run", false, "build LLM prompts and print them to stdout; never call the LLM")
 	f.BoolVarP(&opts.Verbose, "verbose", "v", false, "verbose logging")
+	f.BoolVarP(&opts.Interactive, "interactive", "i", false, "review each accomplishment (accept/reject/edit/regenerate with feedback) before writing the report")
 }
 
 // NewRootCmd builds the root Cobra command. runFn is the pipeline entrypoint
@@ -426,6 +428,21 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 		accs = runClusteringPass(ctx, out, provider, accs)
 	}
 
+	if opts.Interactive {
+		regenerate := func(a model.Accomplishment, feedback string) (model.Accomplishment, error) {
+			return refineAccomplishment(ctx, provider, a, feedback)
+		}
+		var rerr error
+		accs, rerr = reviewInteractively(cmd.InOrStdin(), out, accs, regenerate)
+		if rerr != nil {
+			return rerr
+		}
+		if len(accs) == 0 {
+			fmt.Fprintln(out, "All accomplishments were rejected during review. Nothing to write.")
+			return nil
+		}
+	}
+
 	timestamp := time.Now()
 	ext := ".md"
 	if format == "json" {
@@ -586,6 +603,39 @@ func mergeAccomplishmentGroup(ctx context.Context, provider llm.Provider, group 
 		Confidence:   clustering.AverageConfidence(group),
 		Significance: clustering.MaxSignificance(group),
 	}, nil
+}
+
+// refineAccomplishment regenerates a single accomplishment incorporating
+// free-text engineer feedback gathered during --interactive review. The
+// Cluster (repos/dates/contributions) is preserved unchanged — only the
+// LLM-synthesized fields are replaced.
+func refineAccomplishment(ctx context.Context, provider llm.Provider, a model.Accomplishment, feedback string) (model.Accomplishment, error) {
+	prompt, err := llm.BuildRefinePrompt(a, feedback)
+	if err != nil {
+		return model.Accomplishment{}, err
+	}
+	resp, err := provider.Complete(ctx, llm.CompletionRequest{
+		Prompt:     prompt,
+		JSONSchema: llm.RefineSchema(),
+	})
+	if err != nil {
+		return model.Accomplishment{}, err
+	}
+	b, err := llm.DecodeRefine(resp.Text)
+	if err != nil {
+		return model.Accomplishment{}, err
+	}
+	revised := a
+	revised.Title = b.Title
+	revised.Narrative = b.Narrative
+	revised.KeyWork = b.KeyWork
+	revised.Impact = b.Impact
+	revised.FileAreas = b.FileAreas
+	revised.ResumeBullet = b.ResumeBullet
+	revised.EvidenceRefs = b.EvidenceRefs
+	revised.Confidence = b.Confidence
+	revised.Significance = b.Significance
+	return revised, nil
 }
 
 func firstDate(cs []model.Contribution) time.Time {

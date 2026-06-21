@@ -1,0 +1,45 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string",
+      "description": "Short title (5-10 words) naming the theme, updated per feedback."
+    },
+    "narrative": {
+      "type": "string",
+      "description": "Plain past-tense prose incorporating the feedback. No markdown headers."
+    },
+    "key_work": {
+      "type": "array",
+      "description": "Distinct sub-tasks, updated per feedback.",
+      "items": { "type": "string" }
+    },
+    "impact": {
+      "type": "string",
+      "description": "Concrete outcome statement. Empty string if not grounded."
+    },
+    "file_areas": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "resume_bullet": {
+      "type": "string",
+      "description": "Tight 1-2 sentence line, updated per feedback."
+    },
+    "evidence_refs": {
+      "type": "array",
+      "description": "Reuse the original SHAs; do not invent new ones.",
+      "items": { "type": "string" }
+    },
+    "confidence": {
+      "type": "number",
+      "description": "0.0-1.0."
+    },
+    "significance": {
+      "type": "string",
+      "enum": ["headline", "notable", "routine"]
+    }
+  },
+  "required": ["title", "narrative", "key_work", "impact", "file_areas", "resume_bullet", "evidence_refs", "confidence", "significance"]
+}

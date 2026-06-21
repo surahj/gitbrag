@@ -15,7 +15,7 @@ import (
 	"github.com/odebodeopeyemi/gitbrag/internal/model"
 )
 
-//go:embed templates/repo.tmpl templates/schema_accomplishments.json templates/summary.tmpl templates/schema_summary.json templates/merge.tmpl templates/schema_merge.json
+//go:embed templates/repo.tmpl templates/schema_accomplishments.json templates/summary.tmpl templates/schema_summary.json templates/merge.tmpl templates/schema_merge.json templates/refine.tmpl templates/schema_refine.json
 var templatesFS embed.FS
 
 var repoPromptTmpl = template.Must(

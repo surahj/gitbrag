@@ -1,0 +1,46 @@
+You are revising ONE engineering accomplishment entry based on direct
+feedback from the engineer who did the work. They know best — treat their
+feedback as ground truth, not a claim to second-guess.
+
+== Current version ==
+
+Title: {{.Title}}
+
+Narrative:
+{{.Narrative}}
+
+Key work:
+{{range .KeyWork}}- {{.}}
+{{end}}
+Impact: {{if .Impact}}{{.Impact}}{{else}}(none){{end}}
+
+Resume bullet: {{.ResumeBullet}}
+
+File areas: {{range .FileAreas}}{{.}} {{end}}
+Evidence SHAs: {{range .EvidenceRefs}}{{.}} {{end}}
+
+== Engineer's feedback ==
+
+{{.Feedback}}
+
+== Task ==
+
+Rewrite the entry incorporating this feedback. The feedback is itself
+evidence — you may use facts it states directly (a metric, a team name, a
+correction to what actually happened). Do not invent additional specifics
+beyond what's in the original evidence above or the feedback itself.
+
+Keep the same anti-fabrication discipline as the original generation:
+  - No invented percentages, dollar figures, or latency numbers unless the
+    feedback states them directly.
+  - No invented stakeholder/team interactions unless the feedback states
+    them directly.
+  - Plain engineer voice — avoid "spearheaded", "leveraged", "significantly
+    enhanced", "transformed", "robust", "seamlessly".
+  - No markdown headers inside the narrative.
+
+Reuse the original evidence_refs SHAs — do not invent new ones unless the
+feedback explicitly supplies a new SHA.
+
+Output the full revised entry: title, narrative, key_work, impact,
+file_areas, resume_bullet, evidence_refs, confidence, significance.
