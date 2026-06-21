@@ -1,7 +1,7 @@
 {
   "project": "gitbrag",
-  "last_updated": "2026-06-17",
-  "post_v0_1_notes": "v0.1 MVP closed. Post-v0.1 shipped: feat-011, feat-013, feat-023, feat-024, feat-025, feat-016, feat-019, feat-017, feat-020, feat-015. Remaining roadmap: feat-012, feat-018, feat-021, feat-022.",
+  "last_updated": "2026-06-21",
+  "post_v0_1_notes": "v0.1 MVP closed. Post-v0.1 shipped: feat-011, feat-013, feat-023, feat-024, feat-025, feat-016, feat-019, feat-017, feat-020, feat-015, feat-012. Remaining roadmap: feat-018, feat-021, feat-022.",
   "notes": "Features derived from gitbrag-PRD.md. v0.1 MVP items are flagged with milestone=v0.1; later items track the roadmap (PRD §10).",
   "features": [
     {
@@ -151,14 +151,14 @@
     {
       "id": "feat-012",
       "name": "GitHub user mode",
-      "description": "`gitbrag user @handle --token $GITHUB_TOKEN` — query GitHub API for user's repos and contributions.",
+      "description": "`gitbrag user <handle>` discovers and clones a GitHub user's public repos via the API, then runs them through the existing pipeline. Forks excluded by default (--include-forks), --max-repos caps discovery, --token overrides $GITHUB_TOKEN. Identity resolved from the GitHub no-reply address, public profile email, and saved aliases (internal/identity.ForGitHubUser). v1 scope: public repos only.",
       "category": "data",
-      "milestone": "v0.2",
-      "implemented": false,
+      "milestone": "post-v0.1",
+      "implemented": true,
       "test_type": "integration",
-      "tested": false,
-      "test_notes": "",
-      "added_in_session": "2026-05-28"
+      "tested": true,
+      "test_notes": "20 tests: 4 ForGitHubUser, 8 discovery.FromGitHubUser (real local git clone as source, not mocked), 4 CLI flag/error tests, plus existing root-command tests confirming a shared-flags refactor (bindPipelineFlags) changed nothing observable. Full suite: 10 packages green, go vet clean. Live-verified against the real GitHub API (octocat account): discovered 6 public repos, excluded 2 forks, cloned all 6, correctly resolved identity, ran the pipeline, confirmed temp-dir cleanup.",
+      "added_in_session": "2026-06-21"
     },
     {
       "id": "feat-013",
