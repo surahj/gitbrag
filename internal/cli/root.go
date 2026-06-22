@@ -1,6 +1,6 @@
-// Package cli wires up the Cobra command tree for the gitbrag binary.
-// The root command implements the v0.1 MVP invocation: `gitbrag [PATHS...]`.
-// Subcommands (scan, user, config, identity, cache) land in later milestones.
+// Package cli wires up the Cobra command tree for the gitbrag binary: the
+// root path-based invocation (`gitbrag [PATHS...]`) plus the user, config,
+// and identity subcommands.
 package cli
 
 import (
@@ -107,10 +107,12 @@ func NewRootCmd(runFn func(*cobra.Command, *Options) error) *cobra.Command {
 		Use:   "gitbrag [PATHS...]",
 		Short: "Mine git history for forgotten engineering accomplishments",
 		Long: `gitbrag analyzes commits you authored across one or more local git repositories
-and generates STAR-format accomplishment bullets via an LLM (OpenAI by default,
-or --llm ollama for a local model that keeps metadata on your machine).
+(or a GitHub user's public repos via the "user" subcommand) and generates
+STAR-format accomplishment bullets via an LLM (OpenAI by default, or --llm
+ollama for a local model that keeps metadata on your machine).
 
-v0.1 MVP: pass one or more repo paths. See gitbrag-PRD.md for the full design.`,
+Pass one or more repo paths, or run "gitbrag user <handle>" instead.
+See README.md for full usage and docs/PRD.md for the original design.`,
 		Version:       Version,
 		Args:          cobra.MinimumNArgs(1),
 		SilenceUsage:  true, // pipeline errors aren't usage errors

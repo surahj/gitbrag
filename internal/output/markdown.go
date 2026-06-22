@@ -30,8 +30,8 @@ type MarkdownReport struct {
 	HiddenRepos  []string
 }
 
-// Render writes the report to w. The shape follows PRD §5.6.1 simplified
-// for the v0.1 MVP (one section per repo, no cross-repo clustering).
+// Render writes the report to w, per PRD §5.6.1: one section per repo, or
+// per cross-repo cluster when clustering has merged related themes.
 func (r MarkdownReport) Render(w io.Writer) error {
 	if _, err := fmt.Fprintln(w, "# Engineering accomplishments"); err != nil {
 		return err

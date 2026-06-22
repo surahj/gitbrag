@@ -1,5 +1,5 @@
 // Command gitbrag mines git history for forgotten engineering accomplishments
-// and renders them as STAR-format bullets. See gitbrag-PRD.md for the full spec.
+// and renders them as STAR-format bullets. See docs/PRD.md for the full spec.
 package main
 
 import (

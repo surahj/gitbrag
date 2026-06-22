@@ -400,7 +400,7 @@ The core product roadmap is complete. What's left is purely distribution — not
 - **Pre-built distribution** (Homebrew tap, `go install`, signed releases, Docker image)
 - **OSS readiness docs** (LICENSE file, CONTRIBUTING.md, issue templates)
 
-Full design history lives in [gitbrag-PRD.md](./gitbrag-PRD.md); current build/test status per feature lives in [features.json](./features.json).
+Full design history lives in [docs/PRD.md](./docs/PRD.md).
 
 ---
 
@@ -429,15 +429,9 @@ internal/
   model/            # Contribution, Cluster, Accomplishment types
 ```
 
-### Session continuity
+### For AI-assisted contributions
 
-This project ships with a small session-journaling layer for AI-assisted work:
-
-- **[CLAUDE.md](./CLAUDE.md)** — architecture summary, build commands, locked decisions.
-- **[features.json](./features.json)** — single source of truth for what's built and tested.
-- **[progress/](./progress)** — per-session journal so the next session picks up exactly where this one left off.
-
-If you're contributing as a human, you can ignore those files — they exist for the AI workflow but won't interfere with normal Go development.
+**[CLAUDE.md](./CLAUDE.md)** has the architecture summary, build commands, and locked decisions for any AI coding assistant working in this repo. Human contributors can ignore it.
 
 ---
 

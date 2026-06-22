@@ -8,3 +8,4 @@ gitbrag-summary-*.md
 .env
 .env.local
 .env.*.local
+.claude/
