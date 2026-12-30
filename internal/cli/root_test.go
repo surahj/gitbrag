@@ -7,6 +7,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/go-git/go-git/v5"
+	"github.com/go-git/go-git/v5/plumbing/object"
 	"github.com/spf13/cobra"
 )
 
@@ -58,6 +60,51 @@ func TestRootCmd_ParsesAllFlags(t *testing.T) {
 	}
 	if !equalOptions(*got, want) {
 		t.Errorf("options mismatch\n got: %+v\nwant: %+v", *got, want)
+	}
+}
+
+func TestDefaultRun_IncludesWholeUntilDay(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	dir := t.TempDir()
+	t.Chdir(dir)
+	repo, err := git.PlainInit(dir, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wt, err := repo.Worktree()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const email = "fixture@example.invalid"
+	start := time.Date(2024, time.February, 29, 0, 0, 0, 0, time.UTC)
+	cases := []struct {
+		message string
+		when    time.Time
+		want    bool
+	}{
+		{"before-window", start.Add(-time.Second), false},
+		{"first-in-window", start, true},
+		{"last-in-window", start.AddDate(0, 0, 1).Add(-time.Second), true},
+		{"after-window", start.AddDate(0, 0, 1), false},
+	}
+	for _, c := range cases {
+		sig := &object.Signature{Name: "Fixture", Email: email, When: c.when}
+		if _, err := wt.Commit(c.message, &git.CommitOptions{Author: sig, Committer: sig, AllowEmptyCommits: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var out bytes.Buffer
+	cmd := NewRootCmd(defaultRun)
+	cmd.SetOut(&out)
+	cmd.SetArgs([]string{dir, "--dry-run", "--author", email, "--since", "2024-02-29", "--until", "2024-02-29"})
+	if err := cmd.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range cases {
+		if got := strings.Contains(out.String(), c.message); got != c.want {
+			t.Errorf("prompt contains %q: got %t, want %t", c.message, got, c.want)
+		}
 	}
 }
 

@@ -230,6 +230,10 @@ func defaultRun(cmd *cobra.Command, opts *Options) error {
 	if err != nil {
 		return err
 	}
+	if opts.Until != "" {
+		// Extract takes an inclusive instant; --until includes the entire UTC date.
+		until = until.AddDate(0, 0, 1).Add(-time.Nanosecond)
+	}
 
 	// Resolve the significance floor for the report. The default hides
 	// routine work (scaffolding, one-line fixes, repeated plumbing); the
